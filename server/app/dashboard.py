@@ -23,16 +23,28 @@ def load_contracts(advertisers):
 
 
 def live_today(force=False):
-    """오늘 검색광고 실시간 (5분 캐시). GFA는 당일 데이터 확정 전이라 제외."""
+    """오늘 실시간 (5분 캐시) — 브랜드검색(검색광고 API) + GFA(실시간 성과 API)"""
     t = collectors.today()
     hit = _live.get(t)
     if hit and not force and time.time() - hit['ts'] < LIVE_CACHE_SEC:
         return hit
-    # 오늘 구매완료 보고서는 다음날 확정 → 오늘 실시간은 /stats 전체전환으로 가볍게 조회
-    rows = collectors.sa_rows(t, t, tsv=None, fetch_tsv=False) if S.settings.sa_ready else []
+    st = S.settings
+    rows, notes = [], []
+    # 검색광고: 오늘 구매완료 보고서는 다음날 확정 → /stats 전체전환으로 조회
+    if st.sa_ready:
+        try:
+            rows += collectors.sa_rows(t, t, tsv=None, fetch_tsv=False)
+        except Exception as e:
+            notes.append('브랜드검색 오늘 조회 실패: {}'.format(str(e)[:120]))
+    # GFA: 실시간 성과 API (구매완료만)
+    if st.gfa_ready and st.gfa_account_id and not st.gfa_report_path:
+        try:
+            rows += collectors.gfa_today_rows()
+        except Exception as e:
+            notes.append('GFA 오늘 조회 실패: {}'.format(str(e)[:120]))
     for r in rows:
-        r['advertiser'] = S.settings.advertiser
-    hit = {'rows': rows, 'ts': time.time(), 'at': time.strftime('%H:%M:%S', time.localtime())}
+        r['advertiser'] = st.advertiser
+    hit = {'rows': rows, 'ts': time.time(), 'at': time.strftime('%H:%M:%S', time.localtime()), 'notes': notes}
     _live.clear()
     _live[t] = hit
     return hit
@@ -48,6 +60,7 @@ def build(advertisers, since, until, media='ALL', name_filter='', vat=True, forc
             if advertisers == ['*'] or S.settings.advertiser in advertisers:
                 rows += lv['rows']
             live_at = lv['at']
+            notice += lv.get('notes') or []
         except Exception as e:
             notice.append('오늘 실시간 조회 실패: {}'.format(e))
     if vat:

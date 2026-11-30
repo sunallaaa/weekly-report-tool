@@ -5,6 +5,7 @@ GFA 성과 조회 경로·응답 필드는 게이트웨이 연결 후 '관리 > 
 .env 의 GFA_REPORT_PATH / GFA_REPORT_PARAMS / GFA_FIELD_MAP 으로 지정한다(코드 수정 불필요).
 """
 import json
+import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
@@ -300,15 +301,25 @@ def _gfa_date(v):
         return None
 
 
-def gfa_native_rows(since, until, session=None):
+_names_cache = {}
+
+
+def gfa_native_rows(since, until, session=None, realtime=False):
+    """realtime=True: 오늘 실시간 (performance/realtime · conversion/realtime, targetDate=today) — 이름은 30분 캐시"""
     st = S.settings
     acc = st.gfa_account_id
     base = 'adAccounts/{}/performance'.format(acc)
-    names = gfa_names(acc, session)
-    try:
-        save_gfa_images(names)
-    except Exception as e:
-        GFA_NOTES.append('소재 이미지 저장 실패: {}'.format(str(e)[:100]))
+    hit = _names_cache.get(acc)
+    if realtime and hit and time.time() - hit[0] < 1800:
+        names = hit[1]
+    else:
+        names = gfa_names(acc, session)
+        _names_cache[acc] = (time.time(), names)
+        if not realtime:
+            try:
+                save_gfa_images(names)
+            except Exception as e:
+                GFA_NOTES.append('소재 이미지 저장 실패: {}'.format(str(e)[:100]))
     agg = {}
 
     def key(r, level):
@@ -319,14 +330,19 @@ def gfa_native_rows(since, until, session=None):
             return (d, 'c', str(r.get('creativeNo') or ''), str(r.get('adSetNo') or ''), str(r.get('campaignNo') or ''))
         return (d, 'a', str(r.get('assetGroupNo') or ''), '', str(r.get('campaignNo') or ''))
 
-    s = since
-    while s <= until:
-        e = min(until, s + timedelta(days=GFA_CHUNK_DAYS - 1))
-        q = {'startDate': str(s), 'endDate': str(e), 'timeUnit': 'daily'}
+    if realtime:
+        chunks = [({'targetDate': 'today', 'timeUnit': 'daily'}, 'realtime')]
+    else:
+        chunks, s = [], since
+        while s <= until:
+            e = min(until, s + timedelta(days=GFA_CHUNK_DAYS - 1))
+            chunks.append(({'startDate': str(s), 'endDate': str(e), 'timeUnit': 'daily'}, 'past'))
+            s = e + timedelta(days=1)
+    for q, kind in chunks:
         for level in ('creatives', 'assetGroups'):
             try:
-                perf = _gfa_rows('{}/past/{}'.format(base, level), q, session)
-                conv = _gfa_rows('{}/conversion/past/{}'.format(base, level), q, session)
+                perf = _gfa_rows('{}/{}/{}'.format(base, kind, level), q, session)
+                conv = _gfa_rows('{}/conversion/{}/{}'.format(base, kind, level), q, session)
             except GfaError as ex:
                 if level == 'creatives':
                     raise
@@ -347,7 +363,6 @@ def gfa_native_rows(since, until, session=None):
                     a = agg.setdefault(k, [0.0] * 5)
                     a[3] += _num(r.get('convCount'))
                     a[4] += _num(r.get('convSales'))
-        s = e + timedelta(days=1)
 
     rows = []
     for (d, kind, no, adset_no, camp_no), v in agg.items():
@@ -367,6 +382,12 @@ def gfa_native_rows(since, until, session=None):
                      'creative': creative, 'creative_id': cid, 'imps': v[0], 'clicks': v[1], 'cost': v[2],
                      'conv': v[3], 'revenue': v[4]})
     return rows
+
+
+def gfa_today_rows(session=None):
+    """GFA 오늘 실시간 (구매완료만, 리포트와 같은 기준)"""
+    t = today()
+    return gfa_native_rows(t, t, session, realtime=True)
 
 
 def save_gfa_images(names):

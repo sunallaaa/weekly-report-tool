@@ -278,7 +278,7 @@ function card(k, v, t) { return '<div class="card"><div class="k">' + k + '</div
 function renderPerf() {
   var lv = D.leaves.filter(function (r) { return pass(r, true); });
   var T = sum(lv), tdl = D.liveAt ? (D.todayBy || []).filter(function (r) { return pass(r, true); }) : [];
-  var td = tdl.length ? sum(tdl) : null;   // 오늘 실시간은 검색광고(브랜드검색)만 — 없는 선택에는 '오늘' 줄을 숨김
+  var td = tdl.length ? sum(tdl) : null;   // 오늘 실시간 데이터가 없는 선택에는 '오늘' 줄을 숨김
   function tt(v) { return td ? '오늘 ' + v : ''; }
   $('cards').innerHTML = card('노출', n0(T.imps), td && tt(n0(td.imps))) + card('클릭', n0(T.clk), td && tt(n0(td.clk))) +
     card('CTR', n2(T.ctr) + '%') + card('광고비', n0(T.cost) + '원', td && tt(n0(td.cost) + '원')) + card('CPC', n0(T.cpc) + '원') +

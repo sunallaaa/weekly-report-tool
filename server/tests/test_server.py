@@ -613,3 +613,42 @@ def test_report_tables_weeks_and_products(app_env, monkeypatch):
     wk = {(x['label'], x['product']): x for x in r['weekly']}
     assert wk[('11월 4주차', 'ADVoost')]['imps'] == 20 and wk[('11월 4주차', 'ADVoost')]['range'] == '11/16~11/22'
     assert wk[('11월 2주차', '피드')]['conv'] == 2 and {x['period'] for x in r['daily']} == {'2026-11-03', '2026-11-18', '2026-11-19'}
+
+
+def test_gfa_today_realtime(app_env, monkeypatch):
+    from app import collectors, dashboard, settings
+    monkeypatch.setenv('GFA_REPORT_PATH', '')
+    settings.reload()
+    collectors._names_cache.clear()
+    dashboard._live.clear()
+    monkeypatch.setattr(collectors, 'today', lambda: date(2026, 11, 30))
+    calls = []
+
+    def fake_get(path, params=None, session=None):
+        calls.append((path, dict(params or {})))
+        if '/performance/' not in path:
+            if path.endswith('/campaigns'):
+                return {'content': [{'no': 1, 'name': '(Mars Conf) 쇼핑고객확장'}], 'last': True}
+            if path.endswith('/adSets'):
+                return {'content': [{'no': 11, 'name': 'g', 'campaignNo': 1}], 'last': True}
+            return {'content': [{'no': 111, 'name': 'cr', 'adSetNo': 11}], 'last': True}
+        if path.endswith('/realtime/creatives') and '/conversion/' not in path:
+            return {'rows': [{'campaignNo': 1, 'adSetNo': 11, 'creativeNo': 111, 'targetDate': '2026-11-30',
+                              'impCount': 50, 'clickCount': 3, 'sales': 5500}]}
+        if path.endswith('/conversion/realtime/creatives'):
+            return {'rows': [{'campaignNo': 1, 'adSetNo': 11, 'creativeNo': 111, 'targetDate': '2026-11-30',
+                              'convType': 'PURCHASE', 'convCount': 2, 'convSales': 30000},
+                             {'campaignNo': 1, 'adSetNo': 11, 'creativeNo': 111, 'targetDate': '2026-11-30',
+                              'convType': 'CART', 'convCount': 9, 'convSales': 0}]}
+        return {'rows': []}
+
+    monkeypatch.setattr(collectors, 'gfa_get', fake_get)
+    rows = collectors.gfa_today_rows()
+    assert len(rows) == 1 and (rows[0]['imps'], rows[0]['cost'], rows[0]['conv'], rows[0]['revenue']) == (50, 5500, 2, 30000)
+    rt = [c for c in calls if '/performance/' in c[0]]
+    assert all('/realtime/' in c[0] and c[1] == {'targetDate': 'today', 'timeUnit': 'daily'} for c in rt)
+    # 두 번째 조회는 이름 목록을 다시 부르지 않는다 (30분 캐시)
+    n = len(calls); collectors.gfa_today_rows()
+    assert all('/performance/' in c[0] for c in calls[n:])
+    lv = dashboard.live_today(force=True)
+    assert any(r['media'] == 'GFA' for r in lv['rows'])
