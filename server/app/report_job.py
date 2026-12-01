@@ -74,6 +74,28 @@ def export_result(rows, path):
     return n
 
 
+BSKW_COLS = ['그룹', '키워드', '노출수', '클릭수', '구매완료 수', '구매완료 전환매출액']
+
+
+def export_bs_keywords(rows, path):
+    """브랜드검색 키워드별 성과 (기간 합계, 구매완료 기준) — 먼슬리 '[PET] 브랜드검색 키워드 별 실적' 표 원천.
+    rows: db.read_bs_detail 결과. PC/MO 는 같은 그룹·키워드로 합친다."""
+    agg = {}
+    for r in rows:
+        if r.get('level') != 'keyword':
+            continue
+        k = (str(r['adgroup'] or ''), str(r['item_name'] or r['item_id'] or ''))
+        a = agg.setdefault(k, [0.0] * 4)
+        for i, f in enumerate(('imps', 'clicks', 'conv', 'revenue')):
+            a[i] += float(r[f] or 0)
+    with open(path, 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(BSKW_COLS)
+        for k in sorted(agg, key=lambda x: (x[0], -agg[x][3], -agg[x][0], x[1])):
+            w.writerow([k[0], k[1]] + [_n(v) for v in agg[k]])
+    return len(agg)
+
+
 def _job_start(kind):
     with db.engine().begin() as c:
         return c.execute(db.jobs.insert().values(kind=kind, status='running', message='')).inserted_primary_key[0]
@@ -137,9 +159,16 @@ def run_weekly_job(report_day=None, upload=True):
         result = os.path.join(wd, 'result_자동_{}.csv'.format(tag))
         log.append('Mars_Daily {}행, result {}행'.format(export_daily(rows, daily), export_result(rows, result)))
         out['files'] = [daily, result]
+        uploads = [(daily, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'), (result, 'text/csv')]
+        try:   # 브랜드검색 키워드(구매완료) — 실패해도 로우 내보내기는 계속
+            bskw = os.path.join(wd, 'BS_키워드_자동_{}.csv'.format(tag))
+            log.append('BS 키워드 {}행'.format(export_bs_keywords(db.read_bs_detail([st.advertiser], since, until), bskw)))
+            out['files'].append(bskw)
+            uploads.append((bskw, 'text/csv'))
+        except Exception as e:  # noqa: BLE001
+            log.append('BS 키워드 내보내기 실패: {}'.format(e))
         if upload and st.google_ready and st.raw_upload_folder_id:
-            for p, mime in ((daily, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-                            (result, 'text/csv')):
+            for p, mime in uploads:
                 f = google.drive_upload(p, os.path.basename(p), st.raw_upload_folder_id, mime=mime)
                 out.setdefault('drive', []).append(f)
             log.append('로우업로드 폴더 업로드 완료')

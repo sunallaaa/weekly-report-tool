@@ -652,3 +652,20 @@ def test_gfa_today_realtime(app_env, monkeypatch):
     assert all('/performance/' in c[0] for c in calls[n:])
     lv = dashboard.live_today(force=True)
     assert any(r['media'] == 'GFA' for r in lv['rows'])
+
+
+def test_export_bs_keywords(tmp_path):
+    import csv as _csv
+    from app import report_job
+    rows = [
+        dict(level='keyword', adgroup='1. 시저', item_id='k1', item_name='시저', imps=10, clicks=2, conv=1, revenue=1000),
+        dict(level='keyword', adgroup='1. 시저', item_id='k1b', item_name='시저', imps=5, clicks=1, conv=0, revenue=0),   # PC/MO 합산
+        dict(level='keyword', adgroup='1. 시저', item_id='k2', item_name='시저캔', imps=3, clicks=0, conv=1, revenue=5000),
+        dict(level='ad', adgroup='1. 시저', item_id='a1', item_name='소재', imps=99, clicks=9, conv=9, revenue=9),
+    ]
+    p = tmp_path / 'k.csv'
+    assert report_job.export_bs_keywords(rows, str(p)) == 2
+    out = list(_csv.reader(open(p, encoding='utf-8-sig')))
+    assert out[0] == report_job.BSKW_COLS
+    assert out[1] == ['1. 시저', '시저캔', '3', '0', '1', '5000']      # 매출 큰 순
+    assert out[2] == ['1. 시저', '시저', '15', '3', '1', '1000']
