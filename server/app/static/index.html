@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="theme.css">
 <style>
   .tab { display:none; } .tab.on { display:block; }
+  button.btn.xl { font-size:12.5px; padding:5px 10px; border-radius:8px; color:#166534; border-color:#bbf7d0; background:#f0fdf4; white-space:nowrap; }
+  button.btn.xl:hover { background:#dcfce7; } button.btn.xl:disabled { opacity:.5; cursor:wait; }
+  .ml { margin-left:auto; }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--bs); margin-right:6px; animation:pulse 1.6s infinite; }
   @keyframes pulse { 50% { opacity:.3; } }
   canvas { max-height:340px; }
@@ -87,18 +90,24 @@
 
   <!-- 실시간 성과 -->
   <section class="tab on" id="tab-perf">
+    <div class="bar" style="justify-content:flex-end;margin-bottom:10px">
+      <span class="muted" style="font-size:12.5px">현재 선택한 기간·매체·카테고리 기준으로 받습니다</span>
+      <button class="btn xl" data-x="cards">요약 엑셀</button>
+      <button class="btn xl" data-x="all">⬇ 실시간 성과 전체 엑셀 (표 전부)</button>
+    </div>
     <div class="cards" id="cards"></div>
-    <div class="panel" id="budgetPanel" style="display:none"><h3>카테고리별 예산 소진 <span class="muted" id="budgetLbl"></span></h3><div class="bud" id="budget"></div></div>
-    <div class="panel"><h3 id="treeTitle">성과 상세 <span class="muted">(▸ 를 눌러 펼치기)</span></h3><div class="tbl" id="tree"></div></div>
+    <div class="panel" id="budgetPanel" style="display:none"><h3>카테고리별 예산 소진 <span class="muted" id="budgetLbl"></span><button class="btn xl ml" data-x="budget">엑셀</button></h3><div class="bud" id="budget"></div></div>
+    <div class="panel"><h3><span id="treeTitle">성과 상세 <span class="muted">(▸ 를 눌러 펼치기)</span></span><button class="btn xl ml" data-x="tree">엑셀 (펼친 전체)</button></h3><div class="tbl" id="tree"></div></div>
     <div class="panel" id="rtPanel">
       <h3>기간 별 상세 <span class="muted">(매체 › 카테고리 › 상품 › 월별 · 주차별 · 일자별 · 상품 = GFA 채널 / 브랜드검색 브랜드)</span>
         <input type="month" id="rtMonth" style="margin-left:auto;font-size:13px;padding:6px 10px">
+        <button class="btn xl" data-x="rt">엑셀 (월별·주차별·일자별)</button>
       </h3>
       <div class="muted" id="rtNote" style="margin:-6px 0 10px"></div>
       <div id="rtBody"></div>
     </div>
-    <div class="panel" id="channelPanel"><h3>GFA 채널별 <span class="muted">(스마트채널·피드 분리 · 리포트 기준)</span></h3><div class="tbl" id="tblChannel"></div></div>
-    <div class="panel"><h3>일별 추이</h3><canvas id="chartDaily"></canvas></div>
+    <div class="panel" id="channelPanel"><h3>GFA 채널별 <span class="muted">(스마트채널·피드 분리 · 리포트 기준)</span><button class="btn xl ml" data-x="channel">엑셀</button></h3><div class="tbl" id="tblChannel"></div></div>
+    <div class="panel"><h3>일별 추이<button class="btn xl ml" data-x="daily">엑셀 (일자별 수치)</button></h3><canvas id="chartDaily"></canvas></div>
   </section>
 
   <!-- 소재 성과 (GFA) -->
@@ -419,6 +428,141 @@ function bindTree(box) {
     };
   });
 }
+
+// ── 엑셀 다운로드 (실시간 성과 탭) ──
+// 화면과 같은 필터(매체·카테고리)·같은 순서로 표 데이터를 만들고, 서버가 xlsx 로 만들어 돌려준다.
+var MCOLS = [['노출', 'int'], ['클릭', 'int'], ['CTR', 'pct'], ['광고비', 'int'], ['CPC', 'int'], ['구매', 'int'], ['CPA', 'int'], ['CVR', 'pct'], ['매출', 'int'], ['ROAS', 'pct0']];
+function xcols(lead) { return lead.map(function (n) { return { name: n, fmt: 'text' }; }).concat(MCOLS.map(function (c) { return { name: c[0], fmt: c[1] }; })); }
+function xvals(a, noCost) {   // noCost: 브랜드검색 디바이스 행 — CPT 광고비 관련 칸은 비움 (화면의 '-')
+  return [a.imps, a.clk, a.ctr, noCost ? null : a.cost, noCost ? null : a.cpc, a.conv, noCost ? null : a.cpa, a.cvr, a.rev, noCost ? null : a.roas];
+}
+function catTxt() { return state.cat === 'ALL' ? '전체' : state.cat; }
+function medTxt() { return state.media === 'ALL' ? 'Total' : MEDIA_NAME[state.media]; }
+function xCond() {
+  return { name: '조건', columns: [{ name: '항목', fmt: 'text' }, { name: '값', fmt: 'text' }], rows: [
+    ['기간', D.since + ' ~ ' + D.until + (D.liveAt ? ' (오늘 ' + D.liveAt + ' 기준 실시간 포함)' : '')],
+    ['매체', medTxt()], ['카테고리', state.cat === 'ALL' ? '전체' : CAT_NAME[state.cat]],
+    ['캠페인명 필터', $('filter').value.trim() || '(없음)'],
+    ['광고비', $('vat').checked ? 'VAT 제외 (GFA ÷1.1, 브랜드검색은 CPT 계약금액)' : 'VAT 포함'],
+    ['저장 데이터', D.dataUntil ? '~' + D.dataUntil : ''],
+    ['다운로드 시각', new Date().toLocaleString('ko-KR')]] };
+}
+function xCards() {
+  var lv = D.leaves.filter(function (r) { return pass(r, true); });
+  var rows = [['선택 기간 (' + D.since + ' ~ ' + D.until + ')'].concat(xvals(sum(lv)))];
+  var tdl = D.liveAt ? (D.todayBy || []).filter(function (r) { return pass(r, true); }) : [];
+  if (tdl.length) rows.push(['오늘 실시간 (' + D.liveAt + ')'].concat(xvals(sum(tdl))));
+  return { name: '요약', columns: xcols(['구분']), rows: rows, bold: [0] };
+}
+function xBudget() {
+  var B = D.budget; if (!(B && B.items)) return null;
+  var its = B.items.filter(function (b) { return pass(b, true) && b.budget > 0; });
+  if (!its.length) return null;
+  return { name: '예산 소진', columns: [{ name: '카테고리', fmt: 'text' }, { name: '매체', fmt: 'text' }, { name: '월', fmt: 'text' }, { name: '월예산', fmt: 'int' },
+    { name: '소진액', fmt: 'int' }, { name: '소진율', fmt: 'pct0' }, { name: '기간경과', fmt: 'pct0' }, { name: '기준일', fmt: 'text' }],
+    rows: its.map(function (b) { return [CAT_NAME[b.cat] || b.cat, MEDIA_NAME[b.media] || b.media, B.month, b.budget, b.used, b.budget ? b.used / b.budget * 100 : 0, B.elapsed, '1일~' + B.until]; }) };
+}
+function xTree() {   // 화면 트리와 같은 순서 · 모든 단계(소계) 행을 펼친 상태로
+  var rs = D.leaves.filter(function (r) { return pass(r, true); });
+  var order = ['GFA', 'BS', 'SA'], catOrder = ['Conf', 'Pet', '기타'], rows = [], bold = [];
+  function byCost(keys, f) { return keys.sort(function (a, b) { return sum(f(b)).cost - sum(f(a)).cost; }); }
+  function add(lvl, m, c, cp, g, dev, a, noCost, b) { if (b) bold.push(rows.length); rows.push([lvl, MEDIA_NAME[m] || m, c ? (CAT_NAME[c] || c) : '', cp || '', g || '', dev || ''].concat(xvals(a, noCost))); }
+  uniq(rs.map(function (r) { return r.media; })).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).forEach(function (m) {
+    var mr = rs.filter(function (r) { return r.media === m; });
+    add('매체', m, '', '', '', '', sum(mr), false, true);
+    uniq(mr.map(function (r) { return r.cat; })).sort(function (a, b) { return catOrder.indexOf(a) - catOrder.indexOf(b); }).forEach(function (c) {
+      var cr = mr.filter(function (r) { return r.cat === c; });
+      add('카테고리', m, c, '', '', '', sum(cr), false, true);
+      byCost(uniq(cr.map(function (r) { return r.campaign; })), function (k) { return cr.filter(function (r) { return r.campaign === k; }); }).forEach(function (cp) {
+        var pr = cr.filter(function (r) { return r.campaign === cp; });
+        add('캠페인', m, c, cp, '', '', sum(pr));
+        byCost(uniq(pr.map(function (r) { return r.group; })), function (k) { return pr.filter(function (r) { return r.group === k; }); }).forEach(function (g) {
+          var gr = pr.filter(function (r) { return r.group === g; });
+          add(m === 'BS' ? '브랜드' : '광고그룹', m, c, cp, g, '', sum(gr));
+          if (m === 'BS') gr.forEach(function (x) { add('디바이스', m, c, cp, g, x.device, x, true); });
+        });
+      });
+    });
+  });
+  if (rs.length) { bold.push(rows.length); rows.push(['합계', '', '', '', '', ''].concat(xvals(sum(rs)))); }
+  return { name: '성과 상세', columns: xcols(['단계', '매체', '카테고리', '캠페인', '광고그룹·브랜드', '디바이스']), rows: rows, bold: bold };
+}
+function xRT() {   // 월별 · 주차별 · 일자별 — 매체 › 카테고리 › (전체 합계 + 상품별)
+  if (!RT) return [];
+  var all = RT.monthly.concat(RT.weekly, RT.daily).filter(function (r) { return pass(r, true); });
+  var order = ['GFA', 'BS', 'SA'], catOrder = ['Conf', 'Pet', '기타'], combos = [];
+  uniq(all.map(function (r) { return r.media + '|' + r.cat; })).forEach(function (k) { combos.push(k.split('|')); });
+  combos.sort(function (a, b) { return (order.indexOf(a[0]) - order.indexOf(b[0])) || (catOrder.indexOf(a[1]) - catOrder.indexOf(b[1])); });
+  function one(list, name, lead, labelOf) {
+    var rows = [], bold = [];
+    combos.forEach(function (mc) {
+      function of(prod) { return list.filter(function (r) { return r.media === mc[0] && r.cat === mc[1] && (!prod || r.product === prod); }); }
+      var prods = uniq(RT.monthly.concat(RT.weekly, RT.daily).filter(function (r) { return r.media === mc[0] && r.cat === mc[1]; }).map(function (r) { return r.product; }));
+      prods.sort(function (a, b) {
+        function c(p) { return sum(RT.monthly.filter(function (r) { return r.media === mc[0] && r.cat === mc[1] && r.product === p && r.period === RT.month; })).cost; }
+        return c(b) - c(a);
+      });
+      [''].concat(prods).forEach(function (pd) {
+        var rs = of(pd); if (!rs.length) return;
+        uniq(rs.map(function (r) { return r.period; })).sort().forEach(function (p) {
+          var pr = rs.filter(function (r) { return r.period === p; });
+          rows.push([MEDIA_NAME[mc[0]] || mc[0], CAT_NAME[mc[1]] || mc[1], pd || '전체 (상품 합계)'].concat(labelOf(p, pr[0]), xvals(sum(pr))));
+        });
+        bold.push(rows.length);
+        rows.push([MEDIA_NAME[mc[0]] || mc[0], CAT_NAME[mc[1]] || mc[1], (pd || '전체 (상품 합계)') + ' 합계'].concat(lead.map(function () { return ''; }), xvals(sum(rs))));
+      });
+    });
+    return { name: name, columns: xcols(['매체', '카테고리', '상품'].concat(lead)), rows: rows, bold: bold };
+  }
+  return [
+    one(RT.monthly, '월별 (최근 6개월)', ['월'], function (p) { return [p]; }),
+    one(RT.weekly, '주차별 ' + RT.month, ['주차', '기간'], function (p, r) { return [r.label, r.range + (r.partial ? ' (일부)' : '')]; }),
+    one(RT.daily, '일자별 ' + RT.month, ['일자', '요일'], function (p) { return [p, '일월화수목금토'[new Date(p + 'T00:00:00Z').getUTCDay()]]; })
+  ];
+}
+function xChannel() {
+  if (state.media === 'BS') return null;
+  var chs = (D.channels || []).filter(function (c) { return state.cat === 'ALL' || c.cat === state.cat; });
+  if (!chs.length) return null;
+  return { name: 'GFA 채널별', columns: xcols(['시트', '채널']), rows: chs.map(function (c) { var k = c.key.split('|'); return [k[0], k[1]].concat(xvals(c)); }) };
+}
+function xDaily() {
+  var byDate = {};
+  (D.dailyBy || []).filter(function (r) { return pass(r, true); }).forEach(function (r) { (byDate[r.date] = byDate[r.date] || []).push(r); });
+  var dates = Object.keys(byDate).sort();
+  var rows = dates.map(function (d) { return [d, '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()]].concat(xvals(sum(byDate[d]))); });
+  var all = []; dates.forEach(function (d) { all = all.concat(byDate[d]); });
+  if (rows.length) rows.push(['합계', ''].concat(xvals(sum(all))));
+  return { name: '일별 추이', columns: xcols(['일자', '요일']), rows: rows, bold: rows.length ? [rows.length - 1] : [] };
+}
+var X_PART = { cards: ['요약', xCards], budget: ['예산소진', xBudget], tree: ['성과상세', xTree], rt: ['기간별상세', xRT], channel: ['GFA채널별', xChannel], daily: ['일별추이', xDaily] };
+function xDownload(kind, btn) {
+  if (!D) return showErr('먼저 [조회]를 눌러 데이터를 불러와 주세요.');
+  if (kind === 'rt' && !RT) return showErr('기간 별 상세를 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');
+  var sheets = [xCond()], label;
+  if (kind === 'all') {
+    label = '전체';
+    ['cards', 'budget', 'tree', 'rt', 'channel', 'daily'].forEach(function (k) { var s = X_PART[k][1](); sheets = sheets.concat(s ? s : []); });
+  } else {
+    label = X_PART[kind][0]; var s = X_PART[kind][1]();
+    if (!s || (Array.isArray(s) && !s.length)) return showErr('내보낼 데이터가 없습니다.');
+    sheets = sheets.concat(s);
+  }
+  var fname = '실시간성과_' + label + '_' + D.since + '_' + D.until + '_' + medTxt() + '_' + catTxt() + '.xlsx';
+  btn.disabled = true; var old = btn.textContent; btn.textContent = '만드는 중…';
+  fetch('api/export-xlsx', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: fname, sheets: sheets }) })
+    .then(function (r) {
+      if (r.status === 401) { location.href = 'login'; throw new Error('로그인이 필요합니다.'); }
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.detail || ('HTTP ' + r.status)); });
+      return r.blob();
+    })
+    .then(function (b) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname;
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    })
+    .catch(showErr).finally(function () { btn.disabled = false; btn.textContent = old; });
+}
+document.querySelectorAll('#tab-perf button.xl').forEach(function (b) { b.onclick = function () { xDownload(b.dataset.x, b); }; });
 
 // ── 소재 성과 (GFA) ──
 var driveImgs = null;

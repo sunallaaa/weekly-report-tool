@@ -669,3 +669,33 @@ def test_export_bs_keywords(tmp_path):
     assert out[0] == report_job.BSKW_COLS
     assert out[1] == ['1. 시저', '시저캔', '3', '0', '1', '5000']      # 매출 큰 순
     assert out[2] == ['1. 시저', '시저', '15', '3', '1', '1000']
+
+
+def test_export_xlsx(app_env, monkeypatch):
+    import io
+    c = app_env
+    body = {'filename': '실시간성과_요약_2026-11-01_2026-11-30_Total_전체', 'sheets': [
+        {'name': '조건', 'columns': [{'name': '항목', 'fmt': 'text'}, {'name': '값', 'fmt': 'text'}], 'rows': [['기간', '2026-11-01 ~ 2026-11-30']]},
+        {'name': '성과/상세:[1]', 'columns': [{'name': '캠페인', 'fmt': 'text'}, {'name': '노출', 'fmt': 'int'},
+                                         {'name': 'CTR', 'fmt': 'pct'}, {'name': '광고비', 'fmt': 'int'}, {'name': 'ROAS', 'fmt': 'pct0'}],
+         'rows': [['=HYPERLINK("x")', 1000, 1.25, None, 858.4], ['합계', '2,000', 0, 5651435, 0]], 'bold': [1]}]}
+    assert c.post('/api/export-xlsx', json=body).status_code == 401      # 로그인 필요
+    login(c, 'boss@adef.co.kr', monkeypatch)
+    r = c.post('/seonhwa_choi/naver/api/export-xlsx', json=body)
+    assert r.status_code == 200, r.text
+    assert 'spreadsheetml' in r.headers['content-type']
+    assert "filename*=UTF-8''" in r.headers['content-disposition'] and '.xlsx' in r.headers['content-disposition']
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ['조건', '성과 상세  1']
+    ws = wb['성과 상세  1']
+    assert ws['A2'].value == '=HYPERLINK("x")' and ws['A2'].data_type == 's'   # 수식으로 바뀌지 않음
+    assert ws['B2'].value == 1000 and ws['B2'].number_format == '#,##0'
+    assert abs(ws['C2'].value - 0.0125) < 1e-9 and ws['C2'].number_format == '0.00%'
+    assert ws['D2'].value is None                                            # 빈 칸(브랜드검색 CPT '-')
+    assert abs(ws['E2'].value - 8.584) < 1e-9 and ws['E2'].number_format == '0%'
+    assert ws['B3'].value == 2000 and ws['A3'].font.bold
+    assert ws.freeze_panes == 'A2'
+    # 잘못된 값은 400
+    bad = {'filename': 'x', 'sheets': [{'name': 'a', 'columns': [{'name': 'n', 'fmt': 'int'}], 'rows': [['abc']]}]}
+    assert c.post('/api/export-xlsx', json=bad).status_code == 400
+    assert c.post('/api/export-xlsx', json={'filename': 'x', 'sheets': []}).status_code == 400

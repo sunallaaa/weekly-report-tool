@@ -235,6 +235,26 @@ def api_trend(body: TrendIn, u=Depends(auth.require_user)):
     return res
 
 
+class ExportIn(BaseModel):
+    filename: str = '대시보드'
+    sheets: list
+
+
+@app.post('/api/export-xlsx')
+def api_export_xlsx(body: ExportIn, u=Depends(auth.require_user)):
+    """화면 표를 엑셀로 — 로그인한 사용자만. 화면이 보낸 숫자로 새 파일을 만든다."""
+    from urllib.parse import quote
+    from . import export_xlsx
+    try:
+        data = export_xlsx.build(body.sheets)
+    except export_xlsx.ExportError as ex:
+        raise HTTPException(400, str(ex))
+    name = export_xlsx.safe_filename(body.filename)
+    return Response(data, media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-Disposition': "attachment; filename=\"dashboard.xlsx\"; filename*=UTF-8''" + quote(name),
+                             'Cache-Control': 'no-store'})
+
+
 _img = {'at': 0, 'map': {}}
 
 
