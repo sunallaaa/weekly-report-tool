@@ -194,6 +194,23 @@ def api_bs_detail(since: str, until: str, u=Depends(auth.require_user)):
     return {'since': str(s), 'until': str(e), 'items': items}
 
 
+@app.get('/api/cumulative')
+def api_cumulative(refresh: int = 0, u=Depends(auth.require_user)):
+    """한국마즈 누적 데이터 — 드라이브 '한국마즈 누적 자료' 폴더의 최신 누적자료 엑셀 (월 × 사업부 × 영역 × 매체)"""
+    from . import cumulative
+    advs = auth.advertisers_of(u)
+    if advs != ['*'] and S.settings.advertiser not in advs:
+        raise HTTPException(403, '누적 데이터를 볼 수 있는 권한이 없습니다.')
+    force = bool(refresh) and u['role'] == 'admin'   # 즉시 다시 확인은 관리자만 (드라이브 호출 남발 방지)
+    try:
+        res = cumulative.get_data(force)
+    except cumulative.CumulativeError as ex:
+        raise HTTPException(503, '누적자료를 불러오지 못했습니다: {}'.format(ex))
+    if u['role'] != 'admin':   # 드라이브 링크·내부 경고 문구는 관리자에게만
+        res = dict(res, file=dict(res['file'], link=''), warning='')
+    return res
+
+
 class TrendIn(BaseModel):
     startDate: str
     endDate: str

@@ -42,6 +42,44 @@
   details.rtp2 > summary::before { content:"▸"; color:var(--faint); margin-right:4px; } details.rtp2[open] > summary::before { content:"▾"; }
   details.rtp2.all > summary { color:var(--acc-ink); }
   tr.rtp td { color:#4b5563; } tr.rtp td.l { padding-left:30px; }
+
+  /* ── 한국마즈 누적 데이터 ── 영역 색은 고정 (NAVER 민트 · RETAIL 주황 · KAKAO 보라 — 적록색약에서도 구분됨) */
+  #tab-cum { --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#4a3aa7;
+             --q1:#cde2fb; --q2:#b7d3f6; --q3:#9ec5f4; --q4:#86b6ef; --q5:#6da7ec; --up:#d03b3b; --down:#1c5cab; }
+  .csrc { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-size:12.5px; color:var(--sub); margin-top:10px; }
+  .csrc b { color:var(--ink); font-weight:700; }
+  .csrc .ml { display:flex; gap:6px; align-items:center; }
+  .cgp { display:inline-flex; align-items:center; gap:6px; max-width:100%; }   /* 라벨과 선택 버튼이 줄바꿈으로 떨어지지 않게 */
+  .cgp .lbl { white-space:nowrap; }
+  .cdd { position:relative; display:inline-block; }
+  .cdd > button { font:inherit; font-size:13px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .cdd > button::after { content:""; border:4px solid transparent; border-top-color:#6b7280; margin-top:4px; }
+  .cdd .ddp { display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:40; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 28px rgba(16,24,40,.14); padding:8px; min-width:210px; max-height:300px; overflow:auto; }
+  .cdd.open .ddp { display:block; }
+  .cdd .ddp label { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .cdd .ddp label:hover { background:#f3f5f9; }
+  .cdd .ddb { display:flex; gap:6px; padding:2px 2px 8px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+  .cdd .ddb button { flex:1; font:inherit; font-size:12px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  .ccard .t { color:var(--sub); }
+  .cd { font-weight:700; } .cd.up { color:var(--up); } .cd.down { color:var(--down); } .cd.flat { color:var(--faint, #9ca3af); font-weight:600; }
+  .dcell { display:block; font-size:11px; font-weight:700; margin-top:2px; }
+  .cg2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .cg3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+  .cg2 .panel, .cg3 .panel { margin-bottom:0; min-width:0; }
+  @media (max-width:1100px) { .cg2, .cg3 { grid-template-columns:minmax(0,1fr); } }
+  .cplot { position:relative; height:280px; } .cplot.tall { height:310px; } .cplot.donut { height:230px; }
+  .cplot canvas { max-height:none; }
+  .clg { display:flex; flex-wrap:wrap; gap:8px 14px; margin:2px 0 10px; font-size:12px; color:#4b5563; font-weight:600; }
+  .clg.center { justify-content:center; margin:10px 0 0; }
+  .clg i { width:10px; height:10px; border-radius:3px; display:inline-block; margin-right:6px; vertical-align:-1px; }
+  .clg i.line { height:3px; width:14px; border-radius:2px; vertical-align:2px; }
+  .swatch { width:9px; height:9px; border-radius:3px; display:inline-block; margin-right:7px; vertical-align:-1px; }
+  .cins { background:#f5f8fd; border-left:3px solid var(--s1); border-radius:0 8px 8px 0; padding:12px 15px; margin-top:14px; font-size:13px; line-height:1.65; color:#4b5563; }
+  .cins b { color:var(--ink); }
+  .ckey { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--sub); margin-top:10px; font-weight:600; }
+  .ckey i { width:22px; height:9px; display:inline-block; }
+  tr.csub td { background:#f7f9fc; font-weight:700; }
+  .cfoot { color:var(--sub); font-size:12px; line-height:1.7; margin:6px 2px 0; }
 </style>
 </head>
 <body>
@@ -58,10 +96,11 @@
     <button data-tab="creative"><span class="ic">🖼️</span>소재 성과</button>
     <button data-tab="bsd"><span class="ic">🔎</span>브랜드검색 소재·키워드</button>
     <button data-tab="trend"><span class="ic">📈</span>키워드 트렌드</button>
+    <button data-tab="cum"><span class="ic">🗂️</span>네이버·리테일 누적데이터</button>
   </nav>
 </aside>
 <main class="content">
-  <div class="ph"><span class="badge"><b>NAVER</b> 한국마즈</span><h1 id="pageTitle">📊 실시간 성과</h1><p id="pageDesc"></p></div>
+  <div class="ph"><span class="badge" id="pageBadge"><b>NAVER</b> 한국마즈</span><h1 id="pageTitle">📊 실시간 성과</h1><p id="pageDesc"></p></div>
   <div id="msg"></div>
 
   <div id="filters" class="panel filters">
@@ -167,6 +206,61 @@
     <div class="panel" id="trendTblPanel" style="display:none"><h3>키워드별 최근 30일 검색수 <span class="muted" id="trendBasis"></span></h3><div class="tbl" id="trendTbl"></div></div>
   </section>
 
+  <!-- 한국마즈 누적 데이터 (드라이브 최신 누적자료 엑셀) -->
+  <section class="tab" id="tab-cum">
+    <div class="panel filters">
+      <div class="bar" style="margin-bottom:0;gap:10px 16px">
+        <span class="cgp"><span class="lbl">사업부</span><span class="seg" id="cSegCat"><button class="on" data-v="TOTAL">전체</button><button data-v="CONF">CONF (스낵)</button><button data-v="PET">PET (반려동물)</button></span></span>
+        <span class="cgp"><span class="lbl">기준월</span><select id="cMonth"></select></span>
+        <span class="cgp"><span class="lbl">비교</span><span class="seg" id="cSegCmp"><button class="on" data-v="MoM">전월</button><button data-v="YoY">전년 동월</button></span></span>
+      </div>
+      <div class="sub" style="gap:10px 16px">
+        <span class="cgp"><span class="lbl">추이 기간</span><span class="seg" id="cSegRange"><button class="on" data-v="12">12개월</button><button data-v="24">24개월</button><button data-v="36">36개월</button><button data-v="0">전체</button></span></span>
+        <span class="cgp"><span class="lbl">영역</span><span class="cdd" id="cddArea"><button type="button"><span class="ddl">전체</span></button><div class="ddp"><div class="ddb"><button type="button" data-all="1">전체 선택</button><button type="button" data-all="0">전체 해제</button></div><div class="ddi"></div></div></span></span>
+        <span class="cgp"><span class="lbl">매체</span><span class="cdd" id="cddMedia"><button type="button"><span class="ddl">전체</span></button><div class="ddp"><div class="ddb"><button type="button" data-all="1">전체 선택</button><button type="button" data-all="0">전체 해제</button></div><div class="ddi"></div></div></span></span>
+      </div>
+      <div class="csrc" id="cSrc">누적자료를 불러오는 중…</div>
+    </div>
+
+    <h3 class="rth" style="font-size:15px;margin-top:4px">기준월 요약 <span class="muted" id="cCmpNote"></span></h3>
+    <div class="cards" id="cCards"></div>
+    <div class="panel">
+      <h3>영역별 실적</h3>
+      <div class="tbl"><table id="cTblArea"></table></div>
+      <div class="cins" id="cInsight"></div>
+    </div>
+
+    <h3 class="rth" style="font-size:15px">월별 추이 <span class="muted" id="cRangeNote"></span></h3>
+    <div class="panel">
+      <h3>매출 <span class="muted">영역별 누적 · 단위 원</span></h3>
+      <div class="clg" id="cLgRev"></div>
+      <div class="cplot tall"><canvas id="cChRev"></canvas></div>
+    </div>
+    <div class="cg2" style="margin-bottom:14px">
+      <div class="panel"><h3>광고비 <span class="muted">영역별 누적 · 단위 원</span></h3><div class="clg" id="cLgCost"></div><div class="cplot"><canvas id="cChCost"></canvas></div></div>
+      <div class="panel"><h3>ROAS <span class="muted">매출 ÷ 광고비</span></h3><div class="clg" id="cLgRoas"></div><div class="cplot"><canvas id="cChRoas"></canvas></div></div>
+    </div>
+    <div class="panel">
+      <h3>월별 지표 <span class="muted">ROAS 열은 높을수록 진한 색</span><button class="btn xl ml" id="cXMonth">엑셀</button></h3>
+      <div class="tbl" style="max-height:560px;overflow:auto"><table id="cTblMonth"></table></div>
+      <div class="ckey">ROAS 낮음 <i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i> 높음</div>
+    </div>
+
+    <h3 class="rth" style="font-size:15px">기준월 구성비</h3>
+    <div class="cg3" style="margin-bottom:14px">
+      <div class="panel"><h3>매출 비중 <span class="muted">영역별</span></h3><div class="cplot donut"><canvas id="cChMixRev"></canvas></div><div class="clg center" id="cLgMixRev"></div></div>
+      <div class="panel"><h3>광고비 비중 <span class="muted">영역별</span></h3><div class="cplot donut"><canvas id="cChMixCost"></canvas></div><div class="clg center" id="cLgMixCost"></div></div>
+      <div class="panel"><h3>매체별 매출 <span class="muted">상위 5개 + 기타</span></h3><div class="cplot donut"><canvas id="cChMixMedia"></canvas></div><div class="clg center" id="cLgMixMedia"></div></div>
+    </div>
+
+    <div class="panel">
+      <h3>영역 · 매체별 상세 <span class="muted" id="cDetailNote"></span><button class="btn xl ml" id="cXDetail">엑셀</button></h3>
+      <div class="tbl"><table id="cTblDetail"></table></div>
+    </div>
+    <p class="cfoot">데이터 원본은 위에 표시된 누적자료 엑셀(드라이브 '한국마즈 누적 자료' 폴더의 최신 파일)입니다. 새 파일이 올라오면 30분 안에 자동으로 반영됩니다.<br>
+      CTR·CPC·CVR·ROAS는 각 행의 합계에서 다시 계산합니다(행별 비율의 평균이 아님). 광고비가 0인 행은 ROAS를 계산할 수 없어 <b>-</b>로 표시합니다.<span id="cFootnote"></span></p>
+  </section>
+
 </main>
 </div>
 <script>
@@ -217,17 +311,22 @@ document.querySelectorAll('#menu button').forEach(function (b) {
     document.querySelectorAll('#menu button').forEach(function (x) { x.classList.toggle('on', x === b); });
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab); });
     state.tab = b.dataset.tab; layout(); renderAll();
+    // 주소 끝에 #cum 처럼 남겨 두면 그 주소로 들어왔을 때 같은 메뉴가 바로 열린다 (광고주 공유용)
+    try { history.replaceState(null, '', state.tab === 'perf' ? location.pathname + location.search : '#' + state.tab); } catch (e) {}
   };
 });
 var PAGES = {
   perf: ['📊 실시간 성과', '매체(Total · GFA · NAVER BS)와 카테고리(Conf · Pet)를 골라 매체 › 카테고리 › 캠페인 › 광고그룹 순으로 봅니다.'],
   creative: ['🖼️ 소재 성과', 'GFA 소재를 이미지와 함께 봅니다. 브랜드검색 소재는 「브랜드검색 소재·키워드」 메뉴에 있습니다.'],
   bsd: ['🔎 브랜드검색 소재·키워드', '브랜드 › 디바이스별로 소재와 키워드 성과를 봅니다. 광고비는 CPT 계약이라 브랜드 단위로만 계산됩니다.'],
-  trend: ['📈 키워드 트렌드', '네이버 데이터랩 검색 추이와 키워드도구 월간 검색수로 추정 검색량을 봅니다.']
+  trend: ['📈 키워드 트렌드', '네이버 데이터랩 검색 추이와 키워드도구 월간 검색수로 추정 검색량을 봅니다.'],
+  cum: ['🗂️ 한국마즈 누적 데이터 대시보드', '네이버·리테일팀이 드라이브에 올린 최신 누적자료(월 × 사업부 × 영역 × 매체)를 그대로 보여줍니다. 2018년부터의 월별 추이·구성비·상세를 확인할 수 있습니다.']
 };
 function layout() {
   $('pageTitle').textContent = PAGES[state.tab][0]; $('pageDesc').textContent = PAGES[state.tab][1];
-  $('filters').style.display = state.tab === 'trend' ? 'none' : '';
+  $('pageBadge').innerHTML = state.tab === 'cum' ? '<b>SA·DA</b> 한국마즈' : '<b>NAVER</b> 한국마즈';
+  $('notice').style.display = state.tab === 'cum' ? 'none' : '';
+  $('filters').style.display = (state.tab === 'trend' || state.tab === 'cum') ? 'none' : '';
   $('mediaWrap').style.display = state.tab === 'perf' ? '' : 'none';
   $('catWrap').style.display = state.tab === 'bsd' ? 'none' : '';
 }
@@ -267,6 +366,7 @@ function load(force) {
   }).catch(showErr).finally(function () { $('btnLoad').disabled = false; $('btnLoad').textContent = '조회'; });
 }
 function renderAll() {
+  if (state.tab === 'cum') return renderCum();   // 누적 데이터는 네이버 실시간 조회(D)와 무관
   if (!D) return;
   if (state.tab === 'perf') renderPerf();
   else if (state.tab === 'creative') renderCreative();
@@ -713,6 +813,304 @@ $('btnTrendCsv').onclick = function () {
   document.body.appendChild(a); a.click(); a.remove();
 };
 
+// ── 한국마즈 누적 데이터 (드라이브 최신 누적자료 엑셀 · 월 × 사업부 × 영역 × 매체) ──
+var ME = null, CUM = null, CUM_LOADING = false, CUM_ERR = '';
+var cst = { cat: 'TOTAL', month: '', cmp: 'MoM', range: 12, areas: [], media: [] };
+var C_CATS = { TOTAL: ['CONF', 'PET'], CONF: ['CONF'], PET: ['PET'] }, C_CATNAME = { TOTAL: '전체', CONF: 'CONF (스낵)', PET: 'PET (반려동물)' };
+var C_RAW = ['imp', 'click', 'cost', 'conv', 'rev'], C_ALL = ['imp', 'click', 'cost', 'conv', 'rev', 'ctr', 'cpc', 'cvr', 'roas'];
+var C_LBL = { imp: '노출수', click: '클릭수', cost: '광고비', conv: '전환수', rev: '매출', ctr: 'CTR', cpc: 'CPC', cvr: 'CVR', roas: 'ROAS' };
+/* KAKAO 는 매체 무상지원 건이라 실제 집행 광고비가 없다. 원본 엑셀에는 금액이 적혀 있어 화면에서만 0 으로 맞춘다.
+   (앞으로 KAKAO 를 유상 집행하면 이 목록에서 빼야 한다) */
+var C_FREE = { KAKAO: 1 }, cFreeAdj = 0;
+var C_AREA_FIX = { NAVER: '--s3', RETAIL: '--s2', KAKAO: '--s6' }, cAreaColor = {};
+function cvar(n) { return getComputedStyle($('tab-cum')).getPropertyValue(n).trim(); }
+
+function loadCum(force) {
+  if (CUM_LOADING) return; CUM_LOADING = true; CUM_ERR = '';
+  $('cSrc').innerHTML = force ? '드라이브에서 최신 파일을 다시 확인하는 중…' : '누적자료를 불러오는 중… (처음 한 번은 10초쯤 걸릴 수 있습니다)';
+  api('api/cumulative' + (force ? '?refresh=1' : '')).then(function (j) {
+    cFreeAdj = 0;
+    var rows = j.rows.map(function (a) {
+      var r = {}; j.cols.forEach(function (c, i) { r[c] = a[i]; });
+      if (C_FREE[r.area] && r.cost) { cFreeAdj += r.cost; r.cost = 0; }
+      return r;
+    });
+    var keepMonth = CUM && cst.month;
+    CUM = { rows: rows, file: j.file, checked: j.checked, warning: j.warning };
+    cAreaColor = {}; var spare = ['--s1', '--s4', '--s5'], si = 0;
+    uniq(rows.map(function (r) { return r.area; })).sort().forEach(function (a) { cAreaColor[a] = cvar(C_AREA_FIX[a] || spare[si++ % spare.length]); });
+    if (!keepMonth) cst.month = '';
+    cSyncAreas(); renderCum();
+  }).catch(function (e) { CUM_ERR = e.message || String(e); renderCum(); })
+    .finally(function () { CUM_LOADING = false; });
+}
+function cScoped() { var cs = C_CATS[cst.cat]; return CUM.rows.filter(function (r) { return cs.indexOf(r.cat) >= 0; }); }
+function cFiltered() { return cScoped().filter(function (r) { return cst.areas.indexOf(r.area) >= 0 && cst.media.indexOf(r.media) >= 0; }); }
+function cAgg(rows) {
+  var o = { imp: 0, click: 0, cost: 0, conv: 0, rev: 0 };
+  rows.forEach(function (r) { C_RAW.forEach(function (k) { o[k] += +r[k] || 0; }); });
+  // 분모가 0이면 0%가 아니라 '계산 불가'(-) — 무상지원처럼 광고비 0인 행의 ROAS를 0%로 찍으면 효율 최악으로 보인다
+  o.ctr = o.imp ? o.click / o.imp : null; o.cpc = o.click ? o.cost / o.click : null;
+  o.cvr = o.click ? o.conv / o.click : null; o.roas = o.cost ? o.rev / o.cost : null;
+  return o;
+}
+function cFmt(m, v) {
+  if (v === null || v === undefined || isNaN(v)) return '-';
+  if (m === 'ctr' || m === 'cvr') return (v * 100).toFixed(2) + '%';
+  if (m === 'roas') return (v * 100).toFixed(1) + '%';
+  return Math.round(v).toLocaleString('ko-KR');
+}
+function cShort(v) { var a = Math.abs(v); if (a >= 1e8) return (v / 1e8).toFixed(a >= 1e9 ? 0 : 1) + '억'; if (a >= 1e4) return (v / 1e4).toFixed(a >= 1e6 ? 0 : 1) + '만'; return Math.round(v).toLocaleString('ko-KR'); }
+function cMoney(v) { if (!v) return '-'; var a = Math.abs(v); if (a >= 1e8) return (v / 1e8).toFixed(2) + '억'; if (a >= 1e4) return Math.round(v / 1e4).toLocaleString('ko-KR') + '만'; return Math.round(v).toLocaleString('ko-KR') + '원'; }
+function cPct(cur, base) { if (cur === null || cur === undefined || !isFinite(cur) || base === null || base === undefined || !isFinite(base) || base === 0) return null; return (cur - base) / Math.abs(base) * 100; }
+function cDelta(d, m, small) {   // 증감은 방향만: 상승 빨강 · 하락 파랑 (지표 좋고 나쁨과 무관)
+  var cls = small ? 'cd dcell ' : 'cd ';
+  if (d === null) return '<span class="' + cls + 'flat">' + (small ? '–' : '비교 불가') + '</span>';
+  var ar = d > 0 ? '▲' : (d < 0 ? '▼' : '―'), sfx = (m === 'ctr' || m === 'cvr') ? '%p' : '%';
+  return '<span class="' + cls + (d > 0 ? 'up' : d < 0 ? 'down' : 'flat') + '">' + ar + ' ' + Math.abs(d).toFixed(1) + sfx + '</span>';
+}
+function cPrevMonth(ym, n) { var p = ym.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1 - n, 1)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
+function cLive(rows, areas) { return areas.filter(function (a) { return rows.some(function (r) { return r.area === a && C_RAW.some(function (k) { return (+r[k] || 0) !== 0; }); }); }); }
+
+// 필터
+function cSyncAreas() { cst.areas = uniq(cScoped().map(function (r) { return r.area; })).sort(); cSyncMedia(); }
+function cSyncMedia() { cst.media = uniq(cScoped().filter(function (r) { return cst.areas.indexOf(r.area) >= 0; }).map(function (r) { return r.media; })).sort(); }
+function cBuildDD(id, values, sel, onChange) {
+  var box = $(id).querySelector('.ddi');
+  box.innerHTML = values.map(function (v, i) { return '<label><input type="checkbox" data-i="' + i + '"' + (sel.indexOf(v) >= 0 ? ' checked' : '') + '>' + esc(v) + '</label>'; }).join('');
+  box.querySelectorAll('input').forEach(function (inp) {
+    inp.onchange = function () { var v = values[+inp.dataset.i], k = sel.indexOf(v); if (inp.checked && k < 0) sel.push(v); if (!inp.checked && k >= 0) sel.splice(k, 1); onChange(); };
+  });
+  $(id).querySelector('.ddl').textContent = sel.length === values.length ? '전체' : (sel.length ? sel.length + '개 선택' : '선택 없음');
+  $(id).querySelectorAll('.ddb button').forEach(function (b) {
+    b.onclick = function () { sel.length = 0; if (b.dataset.all === '1') values.forEach(function (v) { sel.push(v); }); onChange(); };
+  });
+}
+['cddArea', 'cddMedia'].forEach(function (id) {
+  $(id).querySelector('button').onclick = function (e) {
+    e.stopPropagation(); var o = $(id).classList.contains('open');
+    document.querySelectorAll('.cdd').forEach(function (d) { d.classList.remove('open'); });
+    if (!o) $(id).classList.add('open');
+  };
+  $(id).querySelector('.ddp').onclick = function (e) { e.stopPropagation(); };
+});
+document.addEventListener('click', function () { document.querySelectorAll('.cdd').forEach(function (d) { d.classList.remove('open'); }); });
+function cSeg(id, key, cast) {
+  document.querySelectorAll('#' + id + ' button').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('#' + id + ' button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      cst[key] = cast ? cast(b.dataset.v) : b.dataset.v;
+      if (key === 'cat' && CUM) cSyncAreas();
+      renderCum();
+    };
+  });
+}
+cSeg('cSegCat', 'cat'); cSeg('cSegCmp', 'cmp'); cSeg('cSegRange', 'range', Number);
+$('cMonth').onchange = function () { cst.month = this.value; renderCum(); };
+
+// 그리기
+function cBaseOpts(fmtY, fmtTip) {
+  return { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#fff', titleColor: '#111827', bodyColor: '#374151', borderColor: 'rgba(16,24,40,.12)', borderWidth: 1, padding: 11, cornerRadius: 8, boxPadding: 5,
+      callbacks: { label: function (c) { return ' ' + c.dataset.label + '  ' + fmtTip(c.parsed.y); } } } },
+    scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 14 } },
+      y: { beginAtZero: true, grid: { color: '#eef0f4' }, border: { display: false }, ticks: { padding: 8, callback: fmtY } } } };
+}
+var cEndLabel = { id: 'cEndLabel', afterDatasetsDraw: function (chart) {   // 마지막 점에 ROAS 값을 직접 표시
+  var ds = chart.data.datasets[0]; if (!ds || !ds.data.length) return;
+  var meta = chart.getDatasetMeta(0), pt = meta.data[meta.data.length - 1], v = ds.data[ds.data.length - 1];
+  if (!pt || v === null || v === undefined || !isFinite(v)) return;
+  var ctx = chart.ctx, txt = (v * 100).toFixed(1) + '%'; ctx.save(); ctx.font = '700 11.5px ' + (css('--font') || 'sans-serif');
+  var w = ctx.measureText(txt).width, x = pt.x + 9, a = chart.chartArea, y = Math.max(a.top + 9, Math.min(a.bottom - 4, pt.y));
+  if (x + w + 10 > chart.width) x = pt.x - w - 13;
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(16,24,40,.15)'; ctx.lineWidth = 1;
+  if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x - 5, y - 10, w + 10, 19, 5); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = cvar('--s1'); ctx.textBaseline = 'middle'; ctx.fillText(txt, x, y + .5); ctx.restore();
+} };
+var cCenter = { id: 'cCenter', afterDatasetsDraw: function (chart) {   // 도넛: 조각 위 비율 + 가운데 합계
+  var cfg = chart.options.plugins && chart.options.plugins.cCenter; if (!cfg) return;
+  var ctx = chart.ctx, ds = chart.data.datasets[0], total = ds.data.reduce(function (a, b) { return a + (+b || 0); }, 0), F = css('--font') || 'sans-serif';
+  if (total > 0) {
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 12.5px ' + F;
+    chart.getDatasetMeta(0).data.forEach(function (arc, i) {
+      var v = +ds.data[i] || 0; if (v <= 0) return;
+      var txt = (v / total * 100).toFixed(1) + '%', span = Math.abs(arc.endAngle - arc.startAngle), r = (arc.innerRadius + arc.outerRadius) / 2;
+      if (r * span < ctx.measureText(txt).width + 10 || arc.outerRadius - arc.innerRadius < 22) return;   // 좁은 조각엔 글자를 넣지 않음
+      var mid = (arc.startAngle + arc.endAngle) / 2, x = arc.x + Math.cos(mid) * r, y = arc.y + Math.sin(mid) * r;
+      ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 5; ctx.fillText(txt, x, y); ctx.shadowBlur = 3; ctx.fillText(txt, x, y);
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.fillText(txt, x, y);
+    });
+    ctx.restore();
+  }
+  var A = chart.chartArea, cx = (A.left + A.right) / 2, cy = (A.top + A.bottom) / 2;
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#6b7280'; ctx.font = '600 11px ' + F; ctx.textBaseline = 'alphabetic'; ctx.fillText(cfg.label, cx, cy - 7);
+  ctx.fillStyle = '#111827'; ctx.font = '700 20px ' + F; ctx.textBaseline = 'top'; ctx.fillText(cfg.value, cx, cy - 2); ctx.restore();
+} };
+function cLegend(id, items, isLine) { $(id).innerHTML = items.map(function (i) { return '<span><i class="' + (isLine ? 'line' : '') + '" style="background:' + i.c + '"></i>' + esc(i.n) + '</span>'; }).join(''); }
+function cDonut(id, labels, values, colors, lgId) {
+  var total = values.reduce(function (a, b) { return a + b; }, 0);
+  drawChart(id, { type: 'doughnut', data: { labels: labels, datasets: [{ data: values, backgroundColor: colors, borderColor: '#fff', borderWidth: 2, hoverOffset: 6 }] }, plugins: [cCenter],
+    options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { cCenter: { label: '합계', value: cMoney(total) }, legend: { display: false },
+      tooltip: { callbacks: { label: function (c) { return ' ' + Math.round(c.parsed).toLocaleString('ko-KR') + '원  (' + (total ? c.parsed / total * 100 : 0).toFixed(1) + '%)'; } } } } } });
+  cLegend(lgId, labels.map(function (l, i) { return { n: l, c: colors[i] }; }));
+}
+
+function renderCum() {
+  if (state.tab !== 'cum') return;
+  if (!CUM) {
+    if (CUM_ERR) $('cSrc').innerHTML = '<div class="err" style="margin:0">⚠️ ' + esc(CUM_ERR) + (ME && ME.role === 'admin' ? ' <button class="btn" id="cRetry">다시 시도</button>' : '') + '</div>';
+    else loadCum(false);
+    var rb = $('cRetry'); if (rb) rb.onclick = function () { loadCum(true); };
+    return;
+  }
+  // 소스 정보
+  var f = CUM.file || {}, adm = ME && ME.role === 'admin';
+  $('cSrc').innerHTML = '<span>원본 <b>' + esc(f.name) + '</b></span><span>파일 수정 ' + esc(f.modified) + '</span><span>최근 확인 ' + esc(CUM.checked) + '</span>' +
+    (adm ? '<span class="ml">' + (f.link ? '<a href="' + esc(f.link) + '" target="_blank" rel="noopener">드라이브에서 열기</a>' : '') +
+      '<button class="btn" id="cRefresh" style="padding:4px 10px;font-size:12.5px">최신 파일 지금 확인</button></span>' : '') +
+    (CUM.warning ? '<div class="notice" style="width:100%;margin:6px 0 0">⚠️ 최신 파일 확인 중 문제가 있어 직전 데이터를 보여주고 있습니다: ' + esc(CUM.warning) + '</div>' : '');
+  if ($('cRefresh')) $('cRefresh').onclick = function () { loadCum(true); };
+  // 기준월 목록
+  var ms = uniq(cScoped().map(function (r) { return r.ym; })).sort();
+  if (ms.indexOf(cst.month) < 0) cst.month = ms[ms.length - 1] || '';
+  $('cMonth').innerHTML = ms.slice().reverse().map(function (m) { return '<option value="' + m + '"' + (m === cst.month ? ' selected' : '') + '>' + m.replace('-', '년 ') + '월</option>'; }).join('');
+  // 영역·매체 선택
+  var allAreas = uniq(cScoped().map(function (r) { return r.area; })).sort();
+  var allMedia = uniq(cScoped().filter(function (r) { return cst.areas.indexOf(r.area) >= 0; }).map(function (r) { return r.media; })).sort();
+  cBuildDD('cddArea', allAreas, cst.areas, function () { cSyncMedia(); renderCum(); });
+  cBuildDD('cddMedia', allMedia, cst.media, renderCum);
+
+  var rows = cFiltered(), areas = cst.areas.slice().sort();
+  var mRows = rows.filter(function (r) { return r.ym === cst.month; });
+  var baseYm = cPrevMonth(cst.month, cst.cmp === 'MoM' ? 1 : 12), bRows = rows.filter(function (r) { return r.ym === baseYm; });
+  var cur = cAgg(mRows), base = bRows.length ? cAgg(bRows) : null, cmpTxt = cst.cmp === 'MoM' ? '전월' : '전년 동월';
+  $('cCmpNote').textContent = C_CATNAME[cst.cat] + ' · ' + cst.month + ' · ' + cmpTxt + '(' + baseYm + ') 대비';
+  $('cDetailNote').textContent = cst.month + ' 기준';
+
+  // KPI
+  $('cCards').innerHTML = mRows.length ? ['imp', 'click', 'ctr', 'cpc', 'cost', 'conv', 'rev', 'roas'].map(function (m) {
+    var unit = (m === 'cost' || m === 'rev' || m === 'cpc') && cur[m] !== null ? '원' : '';
+    return '<div class="card ccard"><div class="k">' + C_LBL[m] + '</div><div class="v">' + cFmt(m, cur[m]) + unit + '</div><div class="t">' + cDelta(base ? cPct(cur[m], base[m]) : null, m) + ' <span class="muted">' + cmpTxt + '</span></div></div>';
+  }).join('') : '<div class="muted">해당 조건의 데이터가 없습니다.</div>';
+  fitCards();
+  // 영역별 표 + 인사이트
+  var live = cLive(mRows, areas);
+  var h = '<tr><th class="l">영역</th>' + C_ALL.map(function (m) { return '<th>' + C_LBL[m] + '</th>'; }).join('') + '</tr>';
+  live.forEach(function (a) {
+    var ca = cAgg(mRows.filter(function (r) { return r.area === a; })), ba = bRows.length ? cAgg(bRows.filter(function (r) { return r.area === a; })) : null;
+    h += '<tr><td class="l"><i class="swatch" style="background:' + cAreaColor[a] + '"></i>' + esc(a) + '</td>' + C_ALL.map(function (m) { return '<td>' + cFmt(m, ca[m]) + cDelta(ba ? cPct(ca[m], ba[m]) : null, m, true) + '</td>'; }).join('') + '</tr>';
+  });
+  h += '<tr class="tot"><td class="l">전체</td>' + C_ALL.map(function (m) { return '<td>' + cFmt(m, cur[m]) + cDelta(base ? cPct(cur[m], base[m]) : null, m, true) + '</td>'; }).join('') + '</tr>';
+  $('cTblArea').innerHTML = mRows.length ? h : '';
+  if (!mRows.length) $('cInsight').textContent = '선택한 조건에 데이터가 없습니다. 필터를 확인해 주세요.';
+  else if (!base) $('cInsight').innerHTML = '<b>' + baseYm + '</b> 데이터가 없어 증감을 비교할 수 없습니다.';
+  else {
+    var order = ['cost', 'rev', 'roas', 'imp', 'click', 'cvr', 'ctr', 'cpc', 'conv'], ds = {};
+    order.forEach(function (m) { var d = cPct(cur[m], base[m]); if (d !== null) ds[m] = d; });
+    var top = order.filter(function (m) { return m in ds; }).sort(function (a, b) { return Math.abs(ds[b]) - Math.abs(ds[a]); }).slice(0, 3);
+    var s = '<b>' + cmpTxt + '(' + baseYm + ') 대비</b> — ' + top.map(function (m) { return C_LBL[m] + ' ' + Math.abs(ds[m]).toFixed(1) + '% ' + (ds[m] > 0 ? '증가' : ds[m] < 0 ? '감소' : '보합'); }).join(', ') + '했습니다. ';
+    if ('roas' in ds) s += ds.roas > 5 ? '광고 효율(ROAS)이 뚜렷하게 개선되었습니다.' : ds.roas < -5 ? '광고 효율(ROAS)이 저하되어 원인 점검이 필요합니다.' : '광고 효율(ROAS)은 큰 변동 없이 유지되고 있습니다.';
+    $('cInsight').innerHTML = s;
+  }
+  // 월별 추이
+  var tms = uniq(rows.map(function (r) { return r.ym; })).sort(); if (cst.range > 0) tms = tms.slice(-cst.range);
+  $('cRangeNote').textContent = tms.length ? tms[0] + ' ~ ' + tms[tms.length - 1] + ' · ' + tms.length + '개월' : '';
+  var inR = rows.filter(function (r) { return tms.indexOf(r.ym) >= 0; }), lv = cLive(inR, areas);
+  var byYm = {}; inR.forEach(function (r) { (byYm[r.ym] = byYm[r.ym] || []).push(r); });
+  function stack(key) {
+    return lv.map(function (a) { return { label: a, backgroundColor: cAreaColor[a], borderRadius: 3, borderColor: '#fff', borderWidth: { top: 2 }, borderSkipped: false, barPercentage: .78, categoryPercentage: .82,
+      data: tms.map(function (m) { return cAgg((byYm[m] || []).filter(function (r) { return r.area === a; }))[key]; }) }; });
+  }
+  function stackOpt() {
+    var o = cBaseOpts(cShort, function (v) { return Math.round(v).toLocaleString('ko-KR') + '원'; });
+    o.scales.x.stacked = true; o.scales.y.stacked = true;
+    o.plugins.tooltip.callbacks.footer = function (it) { return '합계  ' + Math.round(it.reduce(function (s, i) { return s + i.parsed.y; }, 0)).toLocaleString('ko-KR') + '원'; };
+    return o;
+  }
+  drawChart('cChRev', { type: 'bar', data: { labels: tms, datasets: stack('rev') }, options: stackOpt() });
+  drawChart('cChCost', { type: 'bar', data: { labels: tms, datasets: stack('cost') }, options: stackOpt() });
+  var lg = lv.map(function (a) { return { n: a, c: cAreaColor[a] }; }); cLegend('cLgRev', lg); cLegend('cLgCost', lg);
+  var ro = cBaseOpts(function (v) { return (v * 100).toFixed(0) + '%'; }, function (v) { return (v * 100).toFixed(1) + '%'; }); ro.layout = { padding: { right: 52, top: 14 } };
+  drawChart('cChRoas', { type: 'line', data: { labels: tms, datasets: [{ label: 'ROAS', data: tms.map(function (m) { return cAgg(byYm[m] || []).roas; }),
+    borderColor: cvar('--s1'), backgroundColor: 'rgba(42,120,214,.10)', borderWidth: 2, fill: true, tension: .3, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: cvar('--s1') }] },
+    options: ro, plugins: [cEndLabel] });
+  cLegend('cLgRoas', [{ n: '전체 ROAS', c: cvar('--s1') }], true);
+  // 월별 지표 표 (최근 월이 위)
+  var mdata = tms.map(function (m) { return { ym: m, a: cAgg(byYm[m] || []) }; });
+  var rs = mdata.map(function (d) { return d.a.roas; }).filter(function (v) { return v !== null && isFinite(v) && v > 0; }).sort(function (a, b) { return a - b; });
+  var QS = ['--q1', '--q2', '--q3', '--q4', '--q5'].map(cvar);
+  function q(v) { if (!rs.length || v === null || !isFinite(v) || v <= 0) return ''; var i = rs.findIndex(function (x) { return x >= v; }); var p = (i < 0 ? rs.length - 1 : i) / Math.max(1, rs.length - 1); return QS[Math.min(4, Math.floor(p * 5))]; }
+  var tot = cAgg(inR);
+  $('cTblMonth').innerHTML = '<tr><th class="l">연월</th>' + C_ALL.map(function (m) { return '<th>' + C_LBL[m] + '</th>'; }).join('') + '</tr>' +
+    mdata.slice().reverse().map(function (d) { return '<tr><td class="l">' + d.ym + '</td>' + C_ALL.map(function (m) { var bg = m === 'roas' ? q(d.a.roas) : ''; return '<td' + (bg ? ' style="background:' + bg + '"' : '') + '>' + cFmt(m, d.a[m]) + '</td>'; }).join('') + '</tr>'; }).join('') +
+    '<tr class="tot"><td class="l">합계</td>' + C_ALL.map(function (m) { return '<td>' + cFmt(m, tot[m]) + '</td>'; }).join('') + '</tr>';
+  CUM.monthData = mdata; CUM.monthTot = tot;
+  // 구성비
+  var ml = cLive(mRows, areas);
+  cDonut('cChMixRev', ml, ml.map(function (a) { return cAgg(mRows.filter(function (r) { return r.area === a; })).rev; }), ml.map(function (a) { return cAreaColor[a]; }), 'cLgMixRev');
+  cDonut('cChMixCost', ml, ml.map(function (a) { return cAgg(mRows.filter(function (r) { return r.area === a; })).cost; }), ml.map(function (a) { return cAreaColor[a]; }), 'cLgMixCost');
+  var byMedia = uniq(mRows.map(function (r) { return r.media; })).map(function (m) { return { m: m, v: cAgg(mRows.filter(function (r) { return r.media === m; })).rev }; })
+    .filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; });
+  var top5 = byMedia.slice(0, 5), rest = byMedia.slice(5).reduce(function (s, x) { return s + x.v; }, 0), lb = top5.map(function (x) { return x.m; }), vs = top5.map(function (x) { return x.v; });
+  if (rest > 0) { lb.push('기타'); vs.push(rest); }
+  var ramp = ['--s1', '--s2', '--s3', '--s4', '--s5'].map(cvar);
+  cDonut('cChMixMedia', lb, vs, lb.map(function (_, i) { return i < 5 ? ramp[i] : '#b9bcc4'; }), 'cLgMixMedia');
+  // 영역 · 매체별 상세
+  var dh = '<tr><th class="l">영역</th><th class="l">매체</th>' + C_ALL.map(function (m) { return '<th>' + C_LBL[m] + '</th>'; }).join('') + '</tr>', drows = [];
+  ml.forEach(function (a) {
+    var ar = mRows.filter(function (r) { return r.area === a; });
+    uniq(ar.map(function (r) { return r.media; })).map(function (md) { return { md: md, a: cAgg(ar.filter(function (r) { return r.media === md; })) }; })
+      .sort(function (x, y) { return y.a.cost - x.a.cost; }).forEach(function (x) {
+        dh += '<tr><td class="l"><i class="swatch" style="background:' + cAreaColor[a] + '"></i>' + esc(a) + '</td><td class="l">' + esc(x.md) + '</td>' + C_ALL.map(function (m) { return '<td>' + cFmt(m, x.a[m]) + '</td>'; }).join('') + '</tr>';
+        drows.push({ area: a, media: x.md, a: x.a });
+      });
+    var at = cAgg(ar);
+    dh += '<tr class="csub"><td class="l">' + esc(a) + '</td><td class="l">소계</td>' + C_ALL.map(function (m) { return '<td>' + cFmt(m, at[m]) + '</td>'; }).join('') + '</tr>';
+    drows.push({ area: a, media: '소계', a: at, sub: true });
+  });
+  dh += '<tr class="tot"><td class="l">전체</td><td class="l">합계</td>' + C_ALL.map(function (m) { return '<td>' + cFmt(m, cur[m]) + '</td>'; }).join('') + '</tr>';
+  drows.push({ area: '전체', media: '합계', a: cur, sub: true });
+  $('cTblDetail').innerHTML = ml.length ? dh : '<tr><td class="muted">데이터가 없습니다.</td></tr>';
+  CUM.detailRows = drows;
+  $('cFootnote').innerHTML = cFreeAdj > 0 ? '<br>KAKAO는 매체 무상지원 건으로, 원본 엑셀에 기재된 광고비 ' + Math.round(cFreeAdj).toLocaleString('ko-KR') + '원을 <b>0으로 보정</b>해 표시합니다.' : '';
+}
+
+// 엑셀 (서버가 xlsx 로 만들어 줌 — 다른 메뉴와 같은 방식)
+var C_XCOLS = [['노출수', 'int'], ['클릭수', 'int'], ['광고비', 'int'], ['전환수', 'int'], ['매출', 'int'], ['CTR', 'pct'], ['CPC', 'int'], ['CVR', 'pct'], ['ROAS', 'pct']];
+function cXvals(a) { return [a.imp, a.click, a.cost, a.conv, a.rev, a.ctr === null ? null : a.ctr * 100, a.cpc, a.cvr === null ? null : a.cvr * 100, a.roas === null ? null : a.roas * 100]; }
+function cXcols(lead) { return lead.map(function (n) { return { name: n, fmt: 'text' }; }).concat(C_XCOLS.map(function (c) { return { name: c[0], fmt: c[1] }; })); }
+function cXCond() {
+  return { name: '조건', columns: [{ name: '항목', fmt: 'text' }, { name: '값', fmt: 'text' }], rows: [
+    ['원본 파일', CUM.file.name], ['파일 수정', CUM.file.modified], ['사업부', C_CATNAME[cst.cat]], ['기준월', cst.month],
+    ['영역', cst.areas.join(', ') || '(선택 없음)'], ['매체', cst.media.length + '개'], ['광고비', 'VAT 제외 (누적자료 기준)' + (cFreeAdj > 0 ? ' · KAKAO 무상지원 광고비 0 보정' : '')],
+    ['다운로드 시각', new Date().toLocaleString('ko-KR')]] };
+}
+function cExport(btn, label, sheet) {
+  if (!CUM) return;
+  var fname = '한국마즈_누적데이터_' + label + '_' + cst.cat + '_' + cst.month + '.xlsx';
+  btn.disabled = true; var old = btn.textContent; btn.textContent = '만드는 중…';
+  fetch('api/export-xlsx', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: fname, sheets: [cXCond(), sheet] }) })
+    .then(function (r) {
+      if (r.status === 401) { location.href = 'login'; throw new Error('로그인이 필요합니다.'); }
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.detail || ('HTTP ' + r.status)); });
+      return r.blob();
+    }).then(function (b) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname;
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }).catch(showErr).finally(function () { btn.disabled = false; btn.textContent = old; });
+}
+$('cXMonth').onclick = function () {
+  if (!CUM || !CUM.monthData) return;
+  var rows = CUM.monthData.map(function (d) { return [d.ym].concat(cXvals(d.a)); });
+  rows.push(['합계'].concat(cXvals(CUM.monthTot)));
+  cExport(this, '월별지표', { name: '월별 지표', columns: cXcols(['연월']), rows: rows, bold: [rows.length - 1] });
+};
+$('cXDetail').onclick = function () {
+  if (!CUM || !CUM.detailRows) return;
+  var bold = [], rows = CUM.detailRows.map(function (d, i) { if (d.sub) bold.push(i); return [d.area, d.media].concat(cXvals(d.a)); });
+  cExport(this, '영역매체상세', { name: '영역·매체 상세 ' + cst.month, columns: cXcols(['영역', '매체']), rows: rows, bold: bold });
+};
+
 // 시작
 function kst() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
 TODAY = kst();
@@ -723,8 +1121,11 @@ $('rtMonth').value = addDays(TODAY, -1).slice(0, 7);
 layout();
 $('logout').onclick = function (e) { e.preventDefault(); api('api/auth/logout', { method: 'POST' }).then(function () { location.href = 'login'; }); };
 api('api/me').then(function (m) {
+  ME = m;
   $('who').textContent = (m.name || m.email) + (m.role === 'client' ? '' : ' · ' + ({ admin: '관리자', member: '팀원' }[m.role] || m.role));
   if (m.role === 'admin') $('adminLink').style.display = '';
+  var hb = document.querySelector('#menu button[data-tab="' + location.hash.slice(1) + '"]');
+  if (hb) hb.click();   // 예) …/naver/#cum 으로 들어오면 누적 데이터 메뉴가 바로 열림
   load(false);
 }).catch(showErr);
 </script>
