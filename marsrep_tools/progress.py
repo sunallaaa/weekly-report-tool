@@ -13,7 +13,9 @@ wb = Workbook(src); smap = sheet_map(wb); rows = R.parse(wb, smap[M.RAW_SHEET])
 maxd = max(r['date'] for r in rows); month = maxd[:7]
 base = dt.date.fromisoformat(maxd) + dt.timedelta(days=1)
 serial = (base - dt.date(1899, 12, 30)).days
-elapsed = (base - dt.date.fromisoformat(month + '-01')).days / 30
+import calendar
+ndays = calendar.monthrange(int(month[:4]), int(month[5:7]))[1]   # 당월 일수 (헤더 L4 와 같게)
+elapsed = (base - dt.date.fromisoformat(month + '-01')).days / ndays
 mtd = lambda pref: sum(r['cost'] for r in rows if r['date'][:7] == month and r['camp'].startswith(pref)) / 1.1
 days_in = int(maxd[8:10])
 bs = M.BS_DAY_TOTAL * days_in

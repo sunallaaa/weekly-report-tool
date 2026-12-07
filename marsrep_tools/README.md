@@ -16,6 +16,10 @@
 | 4-4 | `add_comment_rows.py <marsrep> <in> <out> <시트> <행> <라벨...>` + `label_sst.py` | 신규 채널 코멘트 섹션 추가 (라벨은 sharedStrings 로 → mailxl 인식) |
 | 5 | marsrep `merge.py` → `weekly.py --comments --apply` | 적재 · 주차 전환 · 코멘트 |
 | 6 | `cachefill.py <marsrep> <in> <out>` | 브랜드검색 CPT(기간 구매) 광고비 수식 + 당주차·노출창 캐시 기록 |
-| 7 | `progress.py <marsrep> <in> <out>` | 헤더 진척률 캐시 갱신 |
+| 7 | `progress.py <marsrep> <in> <out>` | 헤더 진척률 캐시 갱신 (기간경과 = 경과일 / 당월 일수) |
+| 8 | `fix_crv_cache.py <marsrep> <in> <out>` | 소재 별 상세 성과 표(Conf/Pet) 캐시를 R_GFA(월) 재현값으로 갱신 |
+| 9 | `crv_verify.py <marsrep> <xlsx> <result.csv>` | 소재 표 독립 검증 (원본 합 · 표 저장값 · 운영 소재 누락) — `표 불일치 0` 이어야 함 |
+
+월 전환(1주차) 시 확인: 헤더 기준월(Conf·Pet K3/L3, 브검 N3/O3) 갱신, 전월 Monthly 행 고정값을 RAW 로 재계산, 소재 표 캐시 갱신.
 
 브랜드검색 광고비 규칙: CPT 상품 → 계약 시작일(뉴트로 9/30, 그 외 10/2)부터 노출과 무관하게 매일 (월예산/30) 적용. 계약 이전 기간은 원본 수식 유지 (2026-11-19 담당자 확정).
