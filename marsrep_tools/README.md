@@ -19,6 +19,7 @@
 | 7 | `progress.py <marsrep> <in> <out>` | 헤더 진척률 캐시 갱신 (기간경과 = 경과일 / 당월 일수) |
 | 8 | `fix_crv_cache.py <marsrep> <in> <out>` | 소재 별 상세 성과 표(Conf/Pet) 캐시를 R_GFA(월) 재현값으로 갱신 |
 | 9 | `crv_verify.py <marsrep> <xlsx> <result.csv>` | 소재 표 독립 검증 (원본 합 · 표 저장값 · 운영 소재 누락) — `표 불일치 0` 이어야 함 |
+| 10 | `mail_finalize.py <mail.html> <out.html>` | mailxl 결과를 Gmail 초안용으로 정리: 표 16개 같은 너비·가운데 정렬·회색 테두리, 꺾쇠 이중 이스케이프 복원, 100KB 초과 시 중단 (담당자 2026-12-08 확정 서식, 생략 금지) |
 
 월 전환(1주차) 시 확인: 헤더 기준월(Conf·Pet K3/L3, 브검 N3/O3) 갱신, 전월 Monthly 행 고정값을 RAW 로 재계산, 소재 표 캐시 갱신.
 
