@@ -5,6 +5,7 @@
 <title>네이버 광고 대시보드</title>
 <meta charset="utf-8">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>/* 저장된 라이트/다크 선택을 화면 그리기 전에 적용 (깜빡임 방지) */try { var _t = localStorage.getItem('ndTheme'); if (_t === 'light' || _t === 'dark') document.documentElement.setAttribute('data-theme', _t); } catch (e) {}</script>
 <link rel="stylesheet" href="theme.css">
 <style>
   .tab { display:none; } .tab.on { display:block; }
@@ -67,11 +68,12 @@
   .cg3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
   .cg2 .panel, .cg3 .panel { margin-bottom:0; min-width:0; }
   @media (max-width:1100px) { .cg2, .cg3 { grid-template-columns:minmax(0,1fr); } }
-  /* 실시간 성과 요약 카드 8개(노출~ROAS)를 한 줄에 — 좁은 화면만 4개·2개씩 */
-  #cards { grid-template-columns:repeat(8,minmax(0,1fr)); gap:10px; }
+  /* 실시간 성과 요약 카드 8개(노출~ROAS): 본문 폭이 넉넉하면 한 줄 8개, 좁으면 4개씩 2줄, 휴대폰은 2개씩 */
+  #tab-perf { container-type:inline-size; }
+  #cards { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
   #cards .card { padding:14px 12px; }
-  @media (max-width:1200px) { #cards { grid-template-columns:repeat(4,minmax(0,1fr)); } }
-  @media (max-width:600px) { #cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @container (min-width:1150px) { #cards { grid-template-columns:repeat(8,minmax(0,1fr)); } }
+  @container (max-width:520px) { #cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .cplot { position:relative; height:280px; } .cplot.tall { height:310px; } .cplot.donut { height:230px; }
   .cplot canvas { max-height:none; }
   .clg { display:flex; flex-wrap:wrap; gap:8px 14px; margin:2px 0 10px; font-size:12px; color:#4b5563; font-weight:600; }
@@ -91,7 +93,7 @@
 <header class="top">
   <span class="brand"><span class="logo">M</span>한국마즈 네이버 광고</span>
   <span class="live" id="liveInfo"></span>
-  <span class="right"><span class="who" id="who"></span><a href="admin" id="adminLink" class="tpill" style="display:none">관리</a><a href="#" id="logout" class="tpill">로그아웃</a></span>
+  <span class="right"><button type="button" class="tpill themeBtn" id="themeToggle" title="라이트/다크 전환" aria-label="라이트/다크 전환">🌙</button><span class="who" id="who"></span><a href="admin" id="adminLink" class="tpill" style="display:none">관리</a><a href="#" id="logout" class="tpill">로그아웃</a></span>
 </header>
 <div class="shell">
 <aside class="side">
@@ -293,12 +295,13 @@ function api(path, opt) {
     });
 }
 function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function TV(n, fb) { return css(n) || fb; }   // 차트 색: 테마(theme.css)의 --ch-* 값이 있으면 그 색, 없으면 원래 색
 function uniq(a) { return a.filter(function (v, i) { return a.indexOf(v) === i; }); }
 function chip(k, label) { return '<span class="chip c-' + esc(k) + '">' + esc(label || k) + '</span>'; }
 function drawChart(id, cfg) {
   if (typeof Chart === 'undefined') { $(id).outerHTML = '<div class="muted" id="' + id + '">차트 라이브러리를 불러오지 못했습니다 (인터넷 연결 확인). 표는 정상입니다.</div>'; return; }
   if (charts[id]) charts[id].destroy();
-  Chart.defaults.font.family = css('--font') || 'sans-serif'; Chart.defaults.color = '#6b7280';
+  Chart.defaults.font.family = css('--font') || 'sans-serif'; Chart.defaults.color = TV('--ch-text', '#6b7280'); Chart.defaults.borderColor = TV('--ch-grid', 'rgba(0,0,0,0.1)');
   charts[id] = new Chart($(id), cfg);
 }
 // 합계·지표
@@ -392,6 +395,10 @@ function fitCards() {
     var size = parseFloat(getComputedStyle(el).fontSize), guard = 0;
     while (el.scrollWidth > el.clientWidth && size > 12 && guard++ < 30) { size -= 1; el.style.fontSize = size + 'px'; }
   });
+  // 실시간 성과 요약 카드 8개는 숫자 크기를 가장 작은 칸에 맞춰 통일 (한 줄 배치에서 들쭉날쭉 방지)
+  var vs = document.querySelectorAll('#cards .card .v'), min = Infinity;
+  vs.forEach(function (el) { min = Math.min(min, parseFloat(getComputedStyle(el).fontSize)); });
+  if (vs.length && isFinite(min)) vs.forEach(function (el) { el.style.fontSize = min + 'px'; });
 }
 window.addEventListener('resize', function () { clearTimeout(window._fit); window._fit = setTimeout(fitCards, 120); });
 function card(k, v, t) { return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div>' + (t ? '<div class="t">' + t + '</div>' : '') + '</div>'; }
@@ -924,10 +931,10 @@ $('cMonth').onchange = function () { cst.month = this.value; renderCum(); };
 // 그리기
 function cBaseOpts(fmtY, fmtTip) {
   return { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#fff', titleColor: '#111827', bodyColor: '#374151', borderColor: 'rgba(16,24,40,.12)', borderWidth: 1, padding: 11, cornerRadius: 8, boxPadding: 5,
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: TV('--ch-tip', '#fff'), titleColor: TV('--ch-strong', '#111827'), bodyColor: TV('--ch-tip-body', '#374151'), borderColor: TV('--ch-tip-line', 'rgba(16,24,40,.12)'), borderWidth: 1, padding: 11, cornerRadius: 8, boxPadding: 5,
       callbacks: { label: function (c) { return ' ' + c.dataset.label + '  ' + fmtTip(c.parsed.y); } } } },
     scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 14 } },
-      y: { beginAtZero: true, grid: { color: '#eef0f4' }, border: { display: false }, ticks: { padding: 8, callback: fmtY } } } };
+      y: { beginAtZero: true, grid: { color: TV('--ch-grid', '#eef0f4') }, border: { display: false }, ticks: { padding: 8, callback: fmtY } } } };
 }
 var cEndLabel = { id: 'cEndLabel', afterDatasetsDraw: function (chart) {   // 마지막 점에 ROAS 값을 직접 표시
   var ds = chart.data.datasets[0]; if (!ds || !ds.data.length) return;
@@ -936,7 +943,7 @@ var cEndLabel = { id: 'cEndLabel', afterDatasetsDraw: function (chart) {   // �
   var ctx = chart.ctx, txt = (v * 100).toFixed(1) + '%'; ctx.save(); ctx.font = '700 11.5px ' + (css('--font') || 'sans-serif');
   var w = ctx.measureText(txt).width, x = pt.x + 9, a = chart.chartArea, y = Math.max(a.top + 9, Math.min(a.bottom - 4, pt.y));
   if (x + w + 10 > chart.width) x = pt.x - w - 13;
-  ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(16,24,40,.15)'; ctx.lineWidth = 1;
+  ctx.fillStyle = TV('--ch-tip', '#fff'); ctx.strokeStyle = TV('--ch-tip-line', 'rgba(16,24,40,.15)'); ctx.lineWidth = 1;
   if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x - 5, y - 10, w + 10, 19, 5); ctx.fill(); ctx.stroke(); }
   ctx.fillStyle = cvar('--s1'); ctx.textBaseline = 'middle'; ctx.fillText(txt, x, y + .5); ctx.restore();
 } };
@@ -956,13 +963,13 @@ var cCenter = { id: 'cCenter', afterDatasetsDraw: function (chart) {   // 도넛
     ctx.restore();
   }
   var A = chart.chartArea, cx = (A.left + A.right) / 2, cy = (A.top + A.bottom) / 2;
-  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#6b7280'; ctx.font = '600 11px ' + F; ctx.textBaseline = 'alphabetic'; ctx.fillText(cfg.label, cx, cy - 7);
-  ctx.fillStyle = '#111827'; ctx.font = '700 20px ' + F; ctx.textBaseline = 'top'; ctx.fillText(cfg.value, cx, cy - 2); ctx.restore();
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = TV('--ch-text', '#6b7280'); ctx.font = '600 11px ' + F; ctx.textBaseline = 'alphabetic'; ctx.fillText(cfg.label, cx, cy - 7);
+  ctx.fillStyle = TV('--ch-strong', '#111827'); ctx.font = '700 20px ' + F; ctx.textBaseline = 'top'; ctx.fillText(cfg.value, cx, cy - 2); ctx.restore();
 } };
 function cLegend(id, items, isLine) { $(id).innerHTML = items.map(function (i) { return '<span><i class="' + (isLine ? 'line' : '') + '" style="background:' + i.c + '"></i>' + esc(i.n) + '</span>'; }).join(''); }
 function cDonut(id, labels, values, colors, lgId) {
   var total = values.reduce(function (a, b) { return a + b; }, 0);
-  drawChart(id, { type: 'doughnut', data: { labels: labels, datasets: [{ data: values, backgroundColor: colors, borderColor: '#fff', borderWidth: 2, hoverOffset: 6 }] }, plugins: [cCenter],
+  drawChart(id, { type: 'doughnut', data: { labels: labels, datasets: [{ data: values, backgroundColor: colors, borderColor: TV('--ch-sep', '#fff'), borderWidth: 2, hoverOffset: 6 }] }, plugins: [cCenter],
     options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { cCenter: { label: '합계', value: cMoney(total) }, legend: { display: false },
       tooltip: { callbacks: { label: function (c) { return ' ' + Math.round(c.parsed).toLocaleString('ko-KR') + '원  (' + (total ? c.parsed / total * 100 : 0).toFixed(1) + '%)'; } } } } } });
   cLegend(lgId, labels.map(function (l, i) { return { n: l, c: colors[i] }; }));
@@ -1031,7 +1038,7 @@ function renderCum() {
   var inR = rows.filter(function (r) { return tms.indexOf(r.ym) >= 0; }), lv = cLive(inR, areas);
   var byYm = {}; inR.forEach(function (r) { (byYm[r.ym] = byYm[r.ym] || []).push(r); });
   function stack(key) {
-    return lv.map(function (a) { return { label: a, backgroundColor: cAreaColor[a], borderRadius: 3, borderColor: '#fff', borderWidth: { top: 2 }, borderSkipped: false, barPercentage: .78, categoryPercentage: .82,
+    return lv.map(function (a) { return { label: a, backgroundColor: cAreaColor[a], borderRadius: 3, borderColor: TV('--ch-sep', '#fff'), borderWidth: { top: 2 }, borderSkipped: false, barPercentage: .78, categoryPercentage: .82,
       data: tms.map(function (m) { return cAgg((byYm[m] || []).filter(function (r) { return r.area === a; }))[key]; }) }; });
   }
   function stackOpt() {
@@ -1045,7 +1052,7 @@ function renderCum() {
   var lg = lv.map(function (a) { return { n: a, c: cAreaColor[a] }; }); cLegend('cLgRev', lg); cLegend('cLgCost', lg);
   var ro = cBaseOpts(function (v) { return (v * 100).toFixed(0) + '%'; }, function (v) { return (v * 100).toFixed(1) + '%'; }); ro.layout = { padding: { right: 52, top: 14 } };
   drawChart('cChRoas', { type: 'line', data: { labels: tms, datasets: [{ label: 'ROAS', data: tms.map(function (m) { return cAgg(byYm[m] || []).roas; }),
-    borderColor: cvar('--s1'), backgroundColor: 'rgba(42,120,214,.10)', borderWidth: 2, fill: true, tension: .3, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: cvar('--s1') }] },
+    borderColor: cvar('--s1'), backgroundColor: TV('--ch-fill', 'rgba(42,120,214,.10)'), borderWidth: 2, fill: true, tension: .3, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: cvar('--s1') }] },
     options: ro, plugins: [cEndLabel] });
   cLegend('cLgRoas', [{ n: '전체 ROAS', c: cvar('--s1') }], true);
   // 월별 지표 표 (최근 월이 위) — 표 필터가 없으면 상단 필터 기준 월 합계, 있으면 연월 × 사업부 × 영역 × 매체로 펼침
@@ -1059,7 +1066,7 @@ function renderCum() {
   var top5 = byMedia.slice(0, 5), rest = byMedia.slice(5).reduce(function (s, x) { return s + x.v; }, 0), lb = top5.map(function (x) { return x.m; }), vs = top5.map(function (x) { return x.v; });
   if (rest > 0) { lb.push('기타'); vs.push(rest); }
   var ramp = ['--s1', '--s2', '--s3', '--s4', '--s5'].map(cvar);
-  cDonut('cChMixMedia', lb, vs, lb.map(function (_, i) { return i < 5 ? ramp[i] : '#b9bcc4'; }), 'cLgMixMedia');
+  cDonut('cChMixMedia', lb, vs, lb.map(function (_, i) { return i < 5 ? ramp[i] : TV('--ch-other', '#b9bcc4'); }), 'cLgMixMedia');
   // 영역 · 매체별 상세
   var dh = '<tr><th class="l">영역</th><th class="l">매체</th>' + C_ALL.map(function (m) { return '<th>' + C_LBL[m] + '</th>'; }).join('') + '</tr>', drows = [];
   ml.forEach(function (a) {
@@ -1160,6 +1167,26 @@ $('cXDetail').onclick = function () {
   cExport(this, '영역매체상세', { name: '영역·매체 상세 ' + cst.month, columns: cXcols(['영역', '매체']), rows: rows, bold: bold });
 };
 
+// 라이트/다크 전환: 시스템 설정을 따르고, 버튼으로 고르면 그 선택을 기억한다
+function themeNow() { var t = document.documentElement.getAttribute('data-theme'); return t || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+function themeRefresh() {
+  var dark = themeNow() === 'dark';
+  $('themeToggle').textContent = dark ? '☀️' : '🌙';
+  $('themeToggle').title = dark ? '라이트 모드로 보기' : '다크 모드로 보기';
+  if (CUM) {   // 누적 데이터 영역 색은 테마마다 달라서 다시 읽는다 (loadCum 과 같은 규칙)
+    cAreaColor = {}; var spare = ['--s1', '--s4', '--s5'], si = 0;
+    uniq(CUM.rows.map(function (r) { return r.area; })).sort().forEach(function (a) { cAreaColor[a] = cvar(C_AREA_FIX[a] || spare[si++ % spare.length]); });
+  }
+  renderAll();   // 차트 색도 새 테마로 다시 그림
+}
+$('themeToggle').onclick = function () {
+  var next = themeNow() === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('ndTheme', next); } catch (e) {}
+  themeRefresh();
+};
+if (window.matchMedia) { var _mq = matchMedia('(prefers-color-scheme: dark)'); (_mq.addEventListener ? _mq.addEventListener.bind(_mq, 'change') : _mq.addListener.bind(_mq))(function () { if (!document.documentElement.getAttribute('data-theme')) themeRefresh(); }); }
+
 // 시작
 function kst() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
 TODAY = kst();
@@ -1167,7 +1194,7 @@ $('asOf').textContent = TODAY.replace(/-/g, '.') + ' 기준';
 $('tSince').value = addDays(TODAY, -180); $('tUntil').value = addDays(TODAY, -1);
 $('since').value = addDays(TODAY, -14); $('until').value = TODAY;
 $('rtMonth').value = addDays(TODAY, -1).slice(0, 7);
-layout();
+layout(); themeRefresh();
 $('logout').onclick = function (e) { e.preventDefault(); api('api/auth/logout', { method: 'POST' }).then(function () { location.href = 'login'; }); };
 api('api/me').then(function (m) {
   ME = m;
