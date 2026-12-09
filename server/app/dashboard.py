@@ -131,6 +131,7 @@ def build(advertisers, since, until, media='ALL', name_filter='', vat=True, forc
         'leaves': leaves, 'dailyBy': daily_by, 'todayBy': today_by, 'gfaCreatives': gfa_creatives,
         'channels': [dict(x, cat='Conf' if x['key'].startswith('GFA_Conf') else 'Pet') for x in by_cost(group_by(rows, ch))],
         'budget': budget_status(advertisers, since, until, vat, contracts),
+        'monthPlan': month_plan(advertisers, contracts),
         'since': str(since), 'until': str(until), 'liveAt': live_at, 'notice': ' '.join(notice),
         'dataUntil': str(data_until) if data_until else None,
         'total': total(rows),
@@ -200,6 +201,48 @@ def budget_status(advertisers, since, until, vat, contracts):
     days = (nxt - first).days
     return {'month': month, 'items': list(merged.values()), 'until': str(last),
             'elapsed': round(max(0, (last - first).days + 1) / days * 100)}
+
+
+def month_plan(advertisers, contracts):
+    """성과 상세의 월 광고비(월예산)·진척률·잔여 일예산용 — 조회 기간과 무관하게 항상 '이번 달' 기준.
+
+    당월 광고비 = 1일~전일 (VAT 제외, 브랜드검색은 CPT 하루 광고비). 잔여 일수 = 오늘~말일.
+    반환: budgets(시트 행: media·cat·name·budget), used(캠페인·브랜드별 당월 광고비)
+    """
+    if not S.settings.google_ready or not S.settings.budget_sheet_id:
+        return None
+    from . import google
+    t = collectors.today()
+    first = t.replace(day=1)
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    month = first.strftime('%Y-%m')
+    hit = _budget_cache.get(month)
+    if not hit or time.time() - hit[0] > 600:
+        try:
+            hit = (time.time(), google.monthly_budgets(month))
+        except Exception as e:
+            return {'month': month, 'error': str(e)[:150], 'budgets': [], 'used': []}
+        _budget_cache[month] = hit
+    budgets = []
+    for b in hit[1]:
+        sh = (b['sheet'] + ' ' + b['name']).upper()
+        m = 'BS' if ('BS' in sh or '브랜드' in sh) else 'GFA' if 'GFA' in sh else 'SA'
+        c = 'Conf' if 'CONF' in sh else 'Pet' if 'PET' in sh else '기타'
+        budgets.append({'media': m, 'cat': c, 'name': b['name'], 'budget': b['budget']})
+    last = t - timedelta(days=1)
+    used = {}
+    if last >= first:
+        rows = vat_exclude(db.read_raw(advertisers, first, last))
+        rows, _ = apply_bs_cpt(rows, contracts, first, last)
+        for r in rows:
+            m = media_key(r['media'])
+            c = category_of(r['media'], r['campaign'], r['adgroup'])
+            b = (brand_of(r['adgroup'], contracts) or str(r['adgroup']).split('_')[0]) if m == 'BS' else ''
+            k = (m, c, r['campaign'], b)
+            used[k] = used.get(k, 0) + float(r['cost'] or 0)
+    return {'month': month, 'usedUntil': str(last) if last >= first else None,
+            'daysLeft': (nxt - t).days, 'budgets': budgets,
+            'used': [{'media': k[0], 'cat': k[1], 'campaign': k[2], 'brand': k[3], 'cost': round(v)} for k, v in used.items()]}
 
 
 def week_of(d, first, last):

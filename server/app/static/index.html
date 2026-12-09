@@ -319,6 +319,64 @@ function cells(a, noCost) {   // noCost: 브랜드검색 디바이스 행 — CP
 }
 function pass(r, useMedia) { return (!useMedia || state.media === 'ALL' || r.media === state.media) && (state.cat === 'ALL' || r.cat === state.cat); }
 
+// ── 성과 상세: 월 광고비(월예산)·진척률·잔여 일예산 — 조회 기간과 무관하게 항상 '이번 달' 기준 ──
+//   당월 광고비 = 1일~전일(VAT 제외) · 진척률 = 당월 광고비 ÷ 월예산
+//   잔여 일예산 = (월예산 − 당월 광고비) ÷ 남은 일수(오늘 포함) × 1.1 (VAT 포함 = 광고관리자 입력값)
+var PLAN_HEAD = '<th title="월예산 시트 금액 (VAT 제외)">월 광고비(원)</th><th title="당월 1일~전일 광고비 ÷ 월 광고비">진척률(%)</th><th title="(월 광고비 − 당월 광고비) ÷ 남은 일수(오늘 포함) × 1.1">잔여 일예산(원)</th>';
+function planOn() { return !!(D && D.monthPlan); }
+function planUsed(f) { return (D.monthPlan.used || []).filter(f).reduce(function (t, u) { return t + (u.cost || 0); }, 0); }
+function planBud(f) { return (D.monthPlan.budgets || []).filter(f).reduce(function (t, b) { return t + (b.budget || 0); }, 0); }
+function planOf(budget, used, cpt) {
+  var P = D.monthPlan, left = Math.max(0, budget - used);
+  return { budget: budget, used: used, cpt: cpt, rem: (!cpt && budget > 0 && P.daysLeft > 0) ? left / P.daysLeft * 1.1 : 0 };
+}
+function planCamp(m, c, cp) {   // 캠페인 줄 — GFA: '(Mars Pet) ' 머리말을 뺀 이름과 시트 캠페인명 대조 / BS: 그 캠페인에 나온 브랜드들의 계약 합계
+  if (!planOn()) return null;
+  var used = planUsed(function (u) { return u.media === m && u.cat === c && u.campaign === cp; });
+  if (m === 'BS') {
+    var brands = uniq((D.monthPlan.used || []).filter(function (u) { return u.media === 'BS' && u.cat === c && u.campaign === cp; }).map(function (u) { return u.brand; }));
+    return planOf(planBud(function (b) { return b.media === 'BS' && b.cat === c && brands.indexOf(b.name) >= 0; }), used, true);
+  }
+  var lb = String(cp).replace(/^\(Mars [^)]*\)\s*/, '').trim();
+  var bs = (D.monthPlan.budgets || []).filter(function (b) { return b.media === m && b.cat === c && b.name; });
+  var hit = bs.filter(function (b) { return b.name === lb; });
+  if (!hit.length) hit = bs.filter(function (b) { return lb.indexOf(b.name) >= 0; });   // 예: '스마트채널&피드' ← 스마트채널 + 피드
+  return planOf(hit.reduce(function (t, b) { return t + (b.budget || 0); }, 0), used, false);
+}
+function planBrand(c, cp, brand) {   // 브랜드검색 브랜드 줄 (CPT 계약 — 잔여 일예산 없음)
+  if (!planOn()) return null;
+  return planOf(planBud(function (b) { return b.media === 'BS' && b.cat === c && b.name === brand; }),
+    planUsed(function (u) { return u.media === 'BS' && u.cat === c && u.campaign === cp && u.brand === brand; }), true);
+}
+function planScope(rs) {   // 매체·카테고리·합계 줄 = 화면에 나온 캠페인 줄의 합
+  if (!planOn()) return null;
+  var a = { budget: 0, used: 0, rem: 0, cpt: true };
+  uniq(rs.map(function (r) { return r.media + '|' + r.cat + '|' + r.campaign; })).forEach(function (k) {
+    var x = k.split('|'), p = planCamp(x[0], x[1], x.slice(2).join('|'));
+    a.budget += p.budget; a.used += p.used; a.rem += p.rem; if (!p.cpt) a.cpt = false;
+  });
+  return a;
+}
+function planCells(p) {
+  if (!planOn()) return '';
+  var d = '<td class="muted">-</td>';
+  if (!p || !(p.budget > 0)) return d + d + d;
+  return '<td>' + n0(p.budget) + '</td><td>' + n0(p.used / p.budget * 100) + '%</td>' + (p.cpt ? '<td class="muted" title="CPT 고정 계약">-</td>' : '<td>' + n0(p.rem) + '</td>');
+}
+function planVals(p) {
+  if (!planOn()) return [];
+  if (!p || !(p.budget > 0)) return [null, null, null];
+  return [p.budget, p.used / p.budget * 100, p.cpt ? null : p.rem];
+}
+function planNote() {
+  if (!planOn()) return '';
+  var P = D.monthPlan;
+  if (P.error) return ' <span class="muted">· 월예산 시트를 읽지 못함: ' + esc(P.error) + '</span>';
+  return '<div class="muted" style="font-weight:500;width:100%;margin-top:2px">월 광고비·진척률·잔여 일예산은 조회 기간과 무관하게 <b>' + esc(P.month) + ' 당월 기준</b>'
+    + ' · 진척률 = 당월 광고비 <b>1일~전일' + (P.usedUntil ? '(' + (+P.usedUntil.slice(5, 7)) + '/' + (+P.usedUntil.slice(8, 10)) + '까지)' : '') + '</b>(VAT 제외) ÷ 월 광고비'
+    + ' · 잔여 일예산 = <b>VAT 포함</b>, 남은 ' + P.daysLeft + '일(오늘 포함) 기준</div>';
+}
+
 // 메뉴 · 세그먼트
 document.querySelectorAll('#menu button').forEach(function (b) {
   b.onclick = function () {
@@ -427,7 +485,7 @@ function renderPerf() {
   // 기간 별 상세
   loadReportTables();
   // 트리
-  $('treeTitle').innerHTML = (state.media === 'BS' ? '브랜드검색 성과' : '성과 상세') + ' <span class="muted">(▸ 를 눌러 펼치기 · BS 는 캠페인 › 브랜드 › 디바이스)</span>';
+  $('treeTitle').innerHTML = (state.media === 'BS' ? '브랜드검색 성과' : '성과 상세') + ' <span class="muted">(▸ 를 눌러 펼치기 · BS 는 캠페인 › 브랜드 › 디바이스)</span>' + planNote();
   $('tree').innerHTML = tree(lv);
   bindTree($('tree'));
   // 채널
@@ -508,30 +566,30 @@ function tree(rs) {
   if (!rs.length) return '<div class="muted">데이터가 없습니다.</div>';
   var id = 0, order = ['GFA', 'BS', 'SA'], catOrder = ['Conf', 'Pet', '기타'];
   function byCost(keys, f) { return keys.sort(function (a, b) { return sum(f(b)).cost - sum(f(a)).cost; }); }
-  var h = '<table><tr><th class="l">매체 › 카테고리 › 캠페인 › 광고그룹</th>' + HEAD + '</tr>';
+  var h = '<table><tr><th class="l">매체 › 카테고리 › 캠페인 › 광고그룹</th>' + HEAD + (planOn() ? PLAN_HEAD : '') + '</tr>';
   uniq(rs.map(function (r) { return r.media; })).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).forEach(function (m) {
     var mr = rs.filter(function (r) { return r.media === m; }), mid = 'm' + (id++);
-    h += '<tr class="lv0"><td class="l tg open" data-t="' + mid + '">' + chip(m, MEDIA_NAME[m]) + '</td>' + cells(sum(mr)) + '</tr>';
+    h += '<tr class="lv0"><td class="l tg open" data-t="' + mid + '">' + chip(m, MEDIA_NAME[m]) + '</td>' + cells(sum(mr)) + planCells(planScope(mr)) + '</tr>';
     uniq(mr.map(function (r) { return r.cat; })).sort(function (a, b) { return catOrder.indexOf(a) - catOrder.indexOf(b); }).forEach(function (c) {
       var cr = mr.filter(function (r) { return r.cat === c; }), cid = 'c' + (id++);
-      h += '<tr class="lv1" data-p="' + mid + '"><td class="l tg open" data-t="' + cid + '">' + chip(c, CAT_NAME[c]) + '</td>' + cells(sum(cr)) + '</tr>';
+      h += '<tr class="lv1" data-p="' + mid + '"><td class="l tg open" data-t="' + cid + '">' + chip(c, CAT_NAME[c]) + '</td>' + cells(sum(cr)) + planCells(planScope(cr)) + '</tr>';
       byCost(uniq(cr.map(function (r) { return r.campaign; })), function (k) { return cr.filter(function (r) { return r.campaign === k; }); }).forEach(function (cp) {
         var pr = cr.filter(function (r) { return r.campaign === cp; }), pid = 'p' + (id++);
-        h += '<tr class="lv2" data-p="' + mid + ' ' + cid + '"><td class="l tg" data-t="' + pid + '">' + esc(cp) + '</td>' + cells(sum(pr)) + '</tr>';
+        h += '<tr class="lv2" data-p="' + mid + ' ' + cid + '"><td class="l tg" data-t="' + pid + '">' + esc(cp) + '</td>' + cells(sum(pr)) + planCells(planCamp(m, c, cp)) + '</tr>';
         byCost(uniq(pr.map(function (r) { return r.group; })), function (k) { return pr.filter(function (r) { return r.group === k; }); }).forEach(function (g) {
           var gr = pr.filter(function (r) { return r.group === g; });
           if (m === 'BS') {
             var bid = 'b' + (id++);
-            h += '<tr class="lv3" data-p="' + mid + ' ' + cid + ' ' + pid + '" style="display:none"><td class="l tg" data-t="' + bid + '"><b>' + esc(g) + '</b></td>' + cells(sum(gr)) + '</tr>';
-            gr.forEach(function (x) { h += '<tr class="lv4" data-p="' + mid + ' ' + cid + ' ' + pid + ' ' + bid + '" style="display:none"><td class="l">' + esc(x.device) + '</td>' + cells(x, true) + '</tr>'; });
+            h += '<tr class="lv3" data-p="' + mid + ' ' + cid + ' ' + pid + '" style="display:none"><td class="l tg" data-t="' + bid + '"><b>' + esc(g) + '</b></td>' + cells(sum(gr)) + planCells(planBrand(c, cp, g)) + '</tr>';
+            gr.forEach(function (x) { h += '<tr class="lv4" data-p="' + mid + ' ' + cid + ' ' + pid + ' ' + bid + '" style="display:none"><td class="l">' + esc(x.device) + '</td>' + cells(x, true) + planCells(null) + '</tr>'; });
           } else {
-            h += '<tr class="lv3" data-p="' + mid + ' ' + cid + ' ' + pid + '" style="display:none"><td class="l">' + esc(g) + '</td>' + cells(sum(gr)) + '</tr>';
+            h += '<tr class="lv3" data-p="' + mid + ' ' + cid + ' ' + pid + '" style="display:none"><td class="l">' + esc(g) + '</td>' + cells(sum(gr)) + planCells(null) + '</tr>';
           }
         });
       });
     });
   });
-  return h + '<tr class="tot"><td class="l">합계</td>' + cells(sum(rs)) + '</tr></table>';
+  return h + '<tr class="tot"><td class="l">합계</td>' + cells(sum(rs)) + planCells(planScope(rs)) + '</tr></table>';
 }
 function bindTree(box) {
   box.querySelectorAll('.tg').forEach(function (t) {
@@ -584,26 +642,28 @@ function xTree() {   // 화면 트리와 같은 순서 · 모든 단계(소계) 
   var rs = D.leaves.filter(function (r) { return pass(r, true); });
   var order = ['GFA', 'BS', 'SA'], catOrder = ['Conf', 'Pet', '기타'], rows = [], bold = [];
   function byCost(keys, f) { return keys.sort(function (a, b) { return sum(f(b)).cost - sum(f(a)).cost; }); }
-  function add(lvl, m, c, cp, g, dev, a, noCost, b) { if (b) bold.push(rows.length); rows.push([lvl, MEDIA_NAME[m] || m, c ? (CAT_NAME[c] || c) : '', cp || '', g || '', dev || ''].concat(xvals(a, noCost))); }
+  function add(lvl, m, c, cp, g, dev, a, noCost, b, p) { if (b) bold.push(rows.length); rows.push([lvl, MEDIA_NAME[m] || m, c ? (CAT_NAME[c] || c) : '', cp || '', g || '', dev || ''].concat(xvals(a, noCost), planVals(p))); }
   uniq(rs.map(function (r) { return r.media; })).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).forEach(function (m) {
     var mr = rs.filter(function (r) { return r.media === m; });
-    add('매체', m, '', '', '', '', sum(mr), false, true);
+    add('매체', m, '', '', '', '', sum(mr), false, true, planScope(mr));
     uniq(mr.map(function (r) { return r.cat; })).sort(function (a, b) { return catOrder.indexOf(a) - catOrder.indexOf(b); }).forEach(function (c) {
       var cr = mr.filter(function (r) { return r.cat === c; });
-      add('카테고리', m, c, '', '', '', sum(cr), false, true);
+      add('카테고리', m, c, '', '', '', sum(cr), false, true, planScope(cr));
       byCost(uniq(cr.map(function (r) { return r.campaign; })), function (k) { return cr.filter(function (r) { return r.campaign === k; }); }).forEach(function (cp) {
         var pr = cr.filter(function (r) { return r.campaign === cp; });
-        add('캠페인', m, c, cp, '', '', sum(pr));
+        add('캠페인', m, c, cp, '', '', sum(pr), false, false, planCamp(m, c, cp));
         byCost(uniq(pr.map(function (r) { return r.group; })), function (k) { return pr.filter(function (r) { return r.group === k; }); }).forEach(function (g) {
           var gr = pr.filter(function (r) { return r.group === g; });
-          add(m === 'BS' ? '브랜드' : '광고그룹', m, c, cp, g, '', sum(gr));
-          if (m === 'BS') gr.forEach(function (x) { add('디바이스', m, c, cp, g, x.device, x, true); });
+          add(m === 'BS' ? '브랜드' : '광고그룹', m, c, cp, g, '', sum(gr), false, false, m === 'BS' ? planBrand(c, cp, g) : null);
+          if (m === 'BS') gr.forEach(function (x) { add('디바이스', m, c, cp, g, x.device, x, true, false, null); });
         });
       });
     });
   });
-  if (rs.length) { bold.push(rows.length); rows.push(['합계', '', '', '', '', ''].concat(xvals(sum(rs)))); }
-  return { name: '성과 상세', columns: xcols(['단계', '매체', '카테고리', '캠페인', '광고그룹·브랜드', '디바이스']), rows: rows, bold: bold };
+  if (rs.length) { bold.push(rows.length); rows.push(['합계', '', '', '', '', ''].concat(xvals(sum(rs)), planVals(planScope(rs)))); }
+  var cols = xcols(['단계', '매체', '카테고리', '캠페인', '광고그룹·브랜드', '디바이스']);
+  if (planOn()) cols = cols.concat([{ name: '월 광고비(원, VAT 제외)', fmt: 'int' }, { name: '진척률(%, 당월 1일~전일)', fmt: 'pct0' }, { name: '잔여 일예산(원, VAT 포함)', fmt: 'int' }]);
+  return { name: '성과 상세', columns: cols, rows: rows, bold: bold };
 }
 function xRT() {   // 월별 · 주차별 · 일자별 — 매체 › 카테고리 › (전체 합계 + 상품별)
   if (!RT) return [];

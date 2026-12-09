@@ -699,3 +699,30 @@ def test_export_xlsx(app_env, monkeypatch):
     bad = {'filename': 'x', 'sheets': [{'name': 'a', 'columns': [{'name': 'n', 'fmt': 'int'}], 'rows': [['abc']]}]}
     assert c.post('/api/export-xlsx', json=bad).status_code == 400
     assert c.post('/api/export-xlsx', json={'filename': 'x', 'sheets': []}).status_code == 400
+
+
+def test_month_plan_uses_current_month_regardless_of_period(app_env, monkeypatch):
+    """성과 상세 월 광고비·진척률·잔여 일예산: 조회 기간과 무관하게 당월 1일~전일(VAT 제외) 기준."""
+    from app import collectors, dashboard, google
+    from app import settings as S
+    monkeypatch.setattr(collectors, 'gfa_get', lambda path, params=None, session=None:
+                        {'data': [r for r in GFA_PAYLOAD['data'] if r['date'] == params['startDate']]})
+    collectors.collect_gfa(date(2026, 11, 1), date(2026, 11, 3))
+    monkeypatch.setattr(type(S.settings), 'google_ready', property(lambda self: True))
+    monkeypatch.setattr(S.settings, 'budget_sheet_id', 'sheet')
+    monkeypatch.setattr(google, 'monthly_budgets', lambda month: [
+        {'sheet': 'NAVER GFA_Pet', 'name': '스마트채널', 'budget': 200000.0, 'memo': ''},
+        {'sheet': 'NAVER GFA_Pet', 'name': '피드', 'budget': 300000.0, 'memo': ''},
+        {'sheet': 'NAVER GFA_Conf', 'name': 'ADVoost', 'budget': 100000.0, 'memo': ''}])
+    dashboard._budget_cache.clear()
+    monkeypatch.setattr(collectors, 'today', lambda: date(2026, 11, 20))
+    c = app_env
+    login(c, 'boss@adef.co.kr', monkeypatch)
+    for period in [('2026-10-01', '2026-10-31'), ('2026-11-02', '2026-11-02')]:   # 다른 기간을 조회해도 같은 값
+        d = c.get('/api/dashboard', params={'since': period[0], 'until': period[1], 'vat': 0}).json()
+        p = d['monthPlan']
+        assert p['month'] == '2026-11' and p['usedUntil'] == '2026-11-19' and p['daysLeft'] == 11
+        used = {(u['cat'], u['campaign']): u['cost'] for u in p['used']}
+        assert used[('Pet', '(Mars Pet) 스마트채널&피드')] == 110000      # 121,000 ÷ 1.1 (VAT 체크와 무관하게 제외)
+        assert used[('Conf', '(Mars Conf) ADVoost')] == 1000
+        assert sorted(b['name'] for b in p['budgets']) == ['ADVoost', '스마트채널', '피드']
