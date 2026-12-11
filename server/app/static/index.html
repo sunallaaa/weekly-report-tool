@@ -16,9 +16,11 @@
   @keyframes pulse { 50% { opacity:.3; } }
   canvas { max-height:340px; }
   tr.lv1 td.l { padding-left:28px; } tr.lv2 td.l { padding-left:48px; } tr.lv3 td.l { padding-left:68px; color:#4b5563; } tr.lv4 td.l { padding-left:90px; color:#6b7280; }
-  /* 잔여 일예산 [복사] 버튼 · [광고관리자 열기] 링크 */
-  button.cpy { font:inherit; font-size:11px; line-height:1; padding:3px 6px; min-width:50px; white-space:nowrap; box-sizing:border-box; text-align:center; margin-left:6px; border:1px solid var(--line2, #e3e6eb); border-radius:6px; background:transparent; color:inherit; cursor:pointer; vertical-align:1px; }
-  button.cpy:hover { border-color:var(--faint); } button.cpy.done { color:#16a34a; border-color:#16a34a; }
+  /* 잔여 일예산: 마우스를 대면 'copy' 표시, 숫자 클릭 시 복사 · [광고관리자 열기] 링크 */
+  td.cpv { cursor:copy; position:relative; }
+  td.cpv:hover { text-decoration:underline dotted; text-underline-offset:3px; }
+  td.cpv::after { content:attr(data-tip); position:absolute; right:12px; top:1px; font-size:10px; line-height:1; font-weight:600; letter-spacing:.02em; color:var(--faint); opacity:0; pointer-events:none; transition:opacity .12s; }
+  td.cpv:hover::after, td.cpv.done::after { opacity:1; } td.cpv.done::after { color:#16a34a; }
   a.adsLink { font-weight:700; margin-left:8px; white-space:nowrap; } button.adsEdit { font:inherit; font-size:11px; padding:2px 6px; margin-left:4px; border:1px solid var(--line2, #e3e6eb); border-radius:6px; background:transparent; color:inherit; cursor:pointer; }
   .tg { cursor:pointer; user-select:none; } .tg::before { content:"▸ "; color:var(--faint); } .tg.open::before { content:"▾ "; }
   .bud { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
@@ -361,12 +363,12 @@ function planScope(rs) {   // 매체·카테고리·합계 줄 = 화면에 나�
   });
   return a;
 }
-function planCells(p, camp) {   // camp = 캠페인 줄이면 잔여 일예산 옆에 [복사] 버튼 (광고관리자 일예산 칸에 붙여 넣기용)
+function planCells(p, camp) {   // camp = 캠페인 줄이면 잔여 일예산 숫자를 클릭해 복사 (광고관리자 일예산 칸에 붙여 넣기용)
   if (!planOn()) return '';
   var d = '<td class="muted">-</td>';
   if (!p || !(p.budget > 0)) return d + d + d;
-  var cp = (camp && !p.cpt && p.rem > 0) ? '<button type="button" class="cpy" data-v="' + Math.round(p.rem) + '" title="쉼표 없이 ' + Math.round(p.rem) + ' 을(를) 복사 — 광고관리자 일예산 칸에 붙여 넣기">복사</button>' : '';
-  return '<td>' + n0(p.budget) + '</td><td>' + n0(p.used / p.budget * 100) + '%</td>' + (p.cpt ? '<td class="muted" title="CPT 고정 계약">-</td>' : '<td style="white-space:nowrap">' + n0(p.rem) + cp + '</td>');
+  var rem = (camp && !p.cpt && p.rem > 0) ? '<td class="cpv" data-v="' + Math.round(p.rem) + '" data-tip="copy" title="클릭하면 ' + Math.round(p.rem) + ' 복사 (쉼표 없음)">' + n0(p.rem) + '</td>' : '<td>' + n0(p.rem) + '</td>';
+  return '<td>' + n0(p.budget) + '</td><td>' + n0(p.used / p.budget * 100) + '%</td>' + (p.cpt ? '<td class="muted" title="CPT 고정 계약">-</td>' : rem);
 }
 // 광고관리자 주소: 기본은 네이버 광고 첫 화면. [주소 변경]으로 자주 쓰는 화면 주소를 넣으면 이 브라우저에 기억한다(서버·저장소에는 저장 안 함).
 var ADS_DEFAULT = 'https://ads.naver.com/';
@@ -379,10 +381,9 @@ function copyText(t) {
   });
 }
 document.addEventListener('click', function (e) {
-  var b = e.target.closest && e.target.closest('button.cpy');
+  var b = e.target.closest && e.target.closest('td.cpv');
   if (b) {
-    e.stopPropagation();
-    copyText(b.dataset.v).then(function () { b.textContent = '복사됨'; b.classList.add('done'); setTimeout(function () { b.textContent = '복사'; b.classList.remove('done'); }, 1500); },
+    copyText(b.dataset.v).then(function () { b.dataset.tip = 'copied'; b.classList.add('done'); clearTimeout(b._t); b._t = setTimeout(function () { b.dataset.tip = 'copy'; b.classList.remove('done'); }, 1500); },
       function () { window.prompt('자동 복사가 막혀 있습니다. 아래 숫자를 Ctrl+C 로 복사하세요.', b.dataset.v); });
     return;
   }
