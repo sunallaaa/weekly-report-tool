@@ -164,7 +164,7 @@
       <div id="rtBody"></div>
     </div>
     <div class="panel" id="channelPanel"><h3>GFA 채널별 <span class="muted">(스마트채널·피드 분리 · 리포트 기준)</span><button class="btn xl ml" data-x="channel">엑셀</button></h3><div class="tbl" id="tblChannel"></div></div>
-    <div class="panel"><h3>일별 추이<button class="btn xl ml" data-x="daily">엑셀 (일자별 수치)</button></h3><canvas id="chartDaily"></canvas></div>
+    <div class="panel"><h3>일별 추이<button class="btn xl ml" data-x="daily">엑셀 (일자별 수치)</button></h3><div class="muted" id="dailyNote" style="margin:-6px 0 10px;line-height:1.6"></div><canvas id="chartDaily"></canvas></div>
   </section>
 
   <!-- 소재 성과 (GFA) -->
@@ -528,11 +528,16 @@ function renderPerf() {
   var byDate = {};
   (D.dailyBy || []).filter(function (r) { return pass(r, true); }).forEach(function (r) { (byDate[r.date] = byDate[r.date] || []).push(r); });
   var dates = Object.keys(byDate).sort(), ds = dates.map(function (d) { return sum(byDate[d]); });
+  $('dailyNote').innerHTML = '기준: <b>' + esc(D.since) + ' ~ ' + esc(D.until) + ' · ' + esc(medTxt()) + ' · ' + (state.cat === 'ALL' ? '전체 카테고리' : esc(CAT_NAME[state.cat] || state.cat)) + '</b> (위에서 고른 기간·매체·카테고리 그대로) · 광고비 ' + ($('vat').checked ? 'VAT 제외' : 'VAT 포함') +
+    '<br>막대 = 하루 광고비·매출 (왼쪽 눈금, 원) · 선 = ROAS (오른쪽 눈금, %) · 막대에 마우스를 올리면 그날 숫자 표시' + (D.liveAt ? ' · 마지막 날(오늘)은 ' + esc(D.liveAt) + ' 기준 집계 중 (전환은 다음날 확정)' : '');
   drawChart('chartDaily', { data: { labels: dates.map(function (d) { return d.slice(5); }), datasets: [
     { type: 'bar', label: '광고비', data: ds.map(function (x) { return x.cost; }), backgroundColor: css('--c-cost'), borderRadius: 4, yAxisID: 'y' },
     { type: 'bar', label: '매출', data: ds.map(function (x) { return x.rev; }), backgroundColor: css('--c-rev'), borderRadius: 4, yAxisID: 'y' },
     { type: 'line', label: 'ROAS(%)', data: ds.map(function (x) { return x.roas; }), borderColor: css('--c-roas'), backgroundColor: css('--c-roas'), yAxisID: 'y2', tension: .3 }] },
     options: { responsive: true, interaction: { mode: 'index', intersect: false },
+      plugins: { tooltip: { callbacks: { label: function (c) {   // 소수점 없이: 광고비·매출은 원, ROAS 는 %
+        var v = Math.round(c.parsed.y || 0).toLocaleString();
+        return ' ' + (c.dataset.yAxisID === 'y2' ? 'ROAS: ' + v + '%' : c.dataset.label + ': ' + v + '원'); } } } },
       scales: { y: { ticks: { callback: function (v) { return (v / 10000).toLocaleString() + '만'; } } }, y2: { position: 'right', grid: { drawOnChartArea: false } } } } });
 }
 // ── 기간 별 상세 (매체 › 카테고리 › 상품 › 월별 · 주차별 · 일자별) ──
