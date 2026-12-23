@@ -18,6 +18,8 @@ import weekly as W
 
 M.CAMP_OF_LABEL.setdefault('쇼핑고객확장', {'NAVER GFA_Conf': '(Mars Conf) 쇼핑고객확장',
                                           'NAVER GFA_Pet': '(Mars Pet) 쇼핑고객확장'})
+sys.path.insert(1, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+import camp_ext; camp_ext.apply(M)      # 신규 캠페인 표 라벨 매핑 (예: 'ADVoost 쇼핑_new')
 ACTIVE_IMP = {'M': '그리니즈', 'W': '시저', 'AG': '템테이션', 'AQ': '쉬바', 'BA': '위스카스', 'BK': '뉴트로'}
 # 브랜드검색 계약 시작일 (CPT: 이 날부터 노출과 무관하게 매일 일할 광고비). 이전 기간은 원본 규칙 유지.
 CONTRACT_START = {'그리니즈': '2026-10-02', '시저': '2026-10-02', '템테이션': '2026-10-02',

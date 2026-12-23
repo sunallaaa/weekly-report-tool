@@ -14,6 +14,8 @@
 | 4-2 | `raw_reload.py <marsrep> <in> <out> <시작일>` | 시작일 이후 RAW_all 행 제거 → merge 로 전체 재적재 (당월 1일~전일 재반영) |
 | 4-3 | 월 전환 시: 코멘트 주차라벨 정리 + calcPr 초기화 후 marsrep `monthroll.py` | 10월→11월 테스트 통과 |
 | 4-4 | `add_comment_rows.py <marsrep> <in> <out> <시트> <행> <라벨...>` + `label_sst.py` | 신규 채널 코멘트 섹션 추가 (라벨은 sharedStrings 로 → mailxl 인식) |
+| 4-5 | `add_campaign_block.py <marsrep> <in> <out> --sheet --tpl --new --budget --tpl-budget` | (1회) 신규 캠페인 표 전체 신설: 코멘트 칸·Monthly·누적 성과 한 줄·Weekly·일자 열 10개. 본뜬 캠페인 바로 아래, 뒤 번호 +1. 수식·조건부 서식·병합·다른 시트 참조 이동. 이미 있으면 건너뜀. 월예산 값은 인자로만 넣는다 |
+| 4-6 | `camp_ext.py` (`cachefill.py` 가 자동 사용) · `weekly_ext.py <marsrep> <weekly.py 인자>` | 신규 표 라벨 → 캠페인 매핑 보강(예: 'ADVoost 쇼핑_new' 가 'ADVoost' 보다 먼저). 신규 표가 있으면 `weekly.py` 대신 `weekly_ext.py` 로 실행해야 4단 검증이 맞게 대조된다 |
 | 5 | marsrep `merge.py` → `weekly.py --comments --apply` | 적재 · 주차 전환 · 코멘트 |
 | 6 | `cachefill.py <marsrep> <in> <out>` | 브랜드검색 CPT(기간 구매) 광고비 수식 + 당주차·노출창 캐시 기록 |
 | 7 | `progress.py <marsrep> <in> <out>` | 헤더 진척률 캐시 갱신 (기간경과 = 경과일 / 당월 일수) |
