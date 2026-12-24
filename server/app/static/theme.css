@@ -453,3 +453,8 @@ html[data-theme="dark"] .citem .img {color:#8a93a6;}
 
 /* 전환 버튼 */
 .themeBtn { font-size:15px; line-height:1; padding:6px 10px; cursor:pointer; border:0; background:none; }
+
+/* 표 정렬 (머리글 클릭) */
+th.sortable { cursor:pointer; user-select:none; }
+th.sortable:hover { color:var(--acc-ink, #1d4ed8); }
+th.sortable::after { content:attr(data-ar); color:var(--acc-ink, #1d4ed8); }

@@ -163,7 +163,7 @@
       <div class="muted" id="rtNote" style="margin:-6px 0 10px"></div>
       <div id="rtBody"></div>
     </div>
-    <div class="panel" id="channelPanel"><h3>GFA 채널별 <span class="muted">(스마트채널·피드 분리 · 리포트 기준)</span><button class="btn xl ml" data-x="channel">엑셀</button></h3><div class="tbl" id="tblChannel"></div></div>
+    <div class="panel" id="channelPanel"><h3>GFA 채널별 <span class="muted">(스마트채널·피드 분리 · 리포트 기준 · 머리글을 누르면 정렬)</span><button class="btn xl ml" data-x="channel">엑셀</button></h3><div class="tbl" id="tblChannel"></div></div>
     <div class="panel"><h3>일별 추이<button class="btn xl ml" data-x="daily">엑셀 (일자별 수치)</button></h3><div class="muted" id="dailyNote" style="margin:-6px 0 10px;line-height:1.6"></div><canvas id="chartDaily"></canvas></div>
   </section>
 
@@ -179,7 +179,7 @@
       <div class="grid" id="crGrid"></div>
       <div class="muted" id="crNote" style="margin-top:8px"></div>
     </div>
-    <div class="panel"><h3>소재별 표 <span class="muted">(전체 · 엑셀에 복사해 붙여넣기 가능)</span></h3><div class="tbl" id="crTbl" style="max-height:520px;overflow:auto"></div></div>
+    <div class="panel"><h3>소재별 표 <span class="muted">(전체 · 엑셀에 복사해 붙여넣기 가능 · 머리글을 누르면 정렬)</span></h3><div class="tbl" id="crTbl" style="max-height:520px;overflow:auto"></div></div>
   </section>
 
   <!-- 브랜드검색 소재·키워드 -->
@@ -328,6 +328,39 @@ function cells(a, noCost) {   // noCost: 브랜드검색 디바이스 행 — CP
   return '<td>' + n0(a.imps) + '</td><td>' + n0(a.clk) + '</td><td>' + n2(a.ctr) + '%</td>' + (x || '<td>' + n0(a.cost) + '</td>') + (x || '<td>' + n0(a.cpc) + '</td>') +
     '<td>' + n0(a.conv) + '</td>' + (x || '<td>' + n0(a.cpa) + '</td>') + '<td>' + n2(a.cvr) + '%</td><td>' + n0(a.rev) + '</td>' + (x || '<td>' + n0(a.roas) + '%</td>');
 }
+// ── 표 정렬: 머리글 1회 클릭 = 내림차순(큰 값 먼저), 다시 클릭 = 오름차순. 합계 줄(tot)은 항상 맨 아래 ──
+//   다시 그려도(기간·필터 변경) 같은 기준으로 다시 정렬. 숫자 칸은 쉼표·%를 빼고 숫자로, 글자 칸은 가나다순으로 비교
+var SORT = {};
+function sortVal(td) {
+  var t = td ? td.textContent.trim() : '', n = t.replace(/[,%원\s]/g, '');
+  return (n !== '' && n !== '-' && !isNaN(n)) ? +n : t;
+}
+function applySort(id) {
+  var t = $(id) && $(id).querySelector('table'), s = SORT[id];
+  if (!t || !t.rows.length) return;
+  Array.prototype.forEach.call(t.rows[0].cells, function (th, i) {
+    th.classList.add('sortable'); th.title = th.title || '누르면 큰 값부터 · 한 번 더 누르면 작은 값부터';
+    th.setAttribute('data-ar', s && s.col === i ? (s.dir < 0 ? ' ▼' : ' ▲') : '');
+  });
+  if (!s) return;
+  var body = t.rows[0].parentNode, rows = Array.prototype.slice.call(t.rows, 1);
+  var tot = rows.filter(function (r) { return r.classList.contains('tot'); });
+  rows.filter(function (r) { return !r.classList.contains('tot'); }).sort(function (a, b) {
+    var x = sortVal(a.cells[s.col]), y = sortVal(b.cells[s.col]), xn = typeof x === 'number', yn = typeof y === 'number';
+    if (xn && yn) return (x - y) * s.dir;
+    if (xn !== yn) return xn ? -1 : 1;                       // '-'·빈칸은 항상 아래
+    return String(x).localeCompare(String(y), 'ko') * s.dir;
+  }).concat(tot).forEach(function (r) { body.appendChild(r); });
+}
+function sortable(id) {
+  $(id).addEventListener('click', function (e) {
+    var th = e.target.closest('th'); if (!th || !$(id).contains(th) || th.parentNode !== th.closest('table').rows[0]) return;
+    var i = th.cellIndex, s = SORT[id];
+    SORT[id] = (s && s.col === i && s.dir < 0) ? { col: i, dir: 1 } : { col: i, dir: -1 };
+    applySort(id);
+  });
+}
+
 function pass(r, useMedia) { return (!useMedia || state.media === 'ALL' || r.media === state.media) && (state.cat === 'ALL' || r.cat === state.cat); }
 
 // ── 성과 상세: 월 광고비(월예산)·진척률·잔여 일예산 — 조회 기간과 무관하게 항상 '이번 달' 기준 ──
@@ -524,6 +557,7 @@ function renderPerf() {
   $('tblChannel').innerHTML = '<table><tr><th class="l">시트</th><th class="l">채널</th>' + HEAD + '</tr>' + chs.map(function (c) {
     var k = c.key.split('|'); return '<tr><td class="l">' + esc(k[0]) + '</td><td class="l">' + esc(k[1]) + '</td>' + cells(c) + '</tr>';
   }).join('') + '</table>';
+  applySort('tblChannel');
   // 일별
   var byDate = {};
   (D.dailyBy || []).filter(function (r) { return pass(r, true); }).forEach(function (r) { (byDate[r.date] = byDate[r.date] || []).push(r); });
@@ -801,8 +835,10 @@ function renderCreative() {
   $('crNote').textContent = '상위 40개 카드 표시 (정렬 기준) · 전체는 아래 표 · 이미지는 네이버 GFA 소재 정보에서 자동으로 가져옵니다 (ADVoost 쇼핑은 소재 단위가 아니라 표시 안 됨).';
   $('crTbl').innerHTML = '<table><tr><th class="l">카테고리</th><th class="l">캠페인</th><th class="l">광고그룹</th><th class="l">소재</th><th class="l">소재ID</th>' + HEAD + '</tr>' +
     list.map(function (c) { return '<tr><td class="l">' + esc(c.cat) + '</td><td class="l">' + esc(c.campaign) + '</td><td class="l">' + esc(c.group) + '</td><td class="l">' + esc(c.creative) + '</td><td class="l">' + esc(c.id) + '</td>' + cells(c) + '</tr>'; }).join('') + '</table>';
+  applySort('crTbl');
 }
 $('crSort').onchange = renderCreative; $('crChannel').onchange = renderCreative;
+['tblChannel', 'crTbl', 'bsAdTbl', 'bsKwTbl'].forEach(sortable);
 
 // ── 브랜드검색 소재·키워드 ──
 function renderBsd() {
@@ -842,13 +878,14 @@ function renderBsd() {
   var KH = '<th>노출</th><th>클릭</th><th>CTR</th><th>구매</th><th>CVR</th><th>매출</th>';
   function kc(a) { return '<td>' + n0(a.imps) + '</td><td>' + n0(a.clk) + '</td><td>' + n2(a.ctr) + '%</td><td>' + n0(a.conv) + '</td><td>' + n2(a.cvr) + '%</td><td>' + n0(a.rev) + '</td>'; }
   var lbl = state.brand + ' · ' + (state.dev || 'PC+MO');
-  $('bsAdLbl').textContent = lbl; $('bsKwLbl').textContent = lbl;
+  $('bsAdLbl').textContent = lbl + ' · 머리글을 누르면 정렬'; $('bsKwLbl').textContent = lbl + ' · 머리글을 누르면 정렬';
   var ads = agg('ad'), kws = agg('keyword');
   $('bsAdGrid').innerHTML = ads.filter(function (a) { return a.image; }).slice(0, 6).map(function (a) {
     return '<div class="citem"><div class="img" style="height:140px">' + imgTag(a.image, a.name) + '</div><div class="b"><div class="nm">' + esc(a.name) + '</div></div></div>';
   }).join('');
   $('bsAdTbl').innerHTML = ads.length ? '<table><tr><th class="l">소재</th><th class="l">디바이스</th>' + KH + '</tr>' + ads.map(function (a) { return '<tr><td class="l">' + esc(a.name) + '</td><td class="l">' + esc(a.devs) + '</td>' + kc(a) + '</tr>'; }).join('') + '<tr class="tot"><td class="l">합계</td><td></td>' + kc(sum(ads)) + '</tr></table>' : '<div class="muted">소재 데이터가 없습니다. (수집 후 표시 — 관리 화면에서 기간 수집을 한 번 실행해 주세요)</div>';
   $('bsKwTbl').innerHTML = kws.length ? '<table><tr><th class="l">키워드</th><th class="l">디바이스</th>' + KH + '</tr>' + kws.map(function (a) { return '<tr><td class="l">' + esc(a.name) + '</td><td class="l">' + esc(a.devs) + '</td>' + kc(a) + '</tr>'; }).join('') + '<tr class="tot"><td class="l">합계</td><td></td>' + kc(sum(kws)) + '</tr></table>' : '<div class="muted">키워드 데이터가 없습니다. (수집 후 표시 — 관리 화면에서 기간 수집을 한 번 실행해 주세요)</div>';
+  applySort('bsAdTbl'); applySort('bsKwTbl');
 }
 
 $('btnLoad').onclick = function () { load(false); };
