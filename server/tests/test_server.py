@@ -233,6 +233,33 @@ def test_contract_admin_and_cpt_in_dashboard(app_env, monkeypatch):
     assert d['notice'] == ''
 
 
+def test_contract_bulk_and_edit(app_env, monkeypatch):
+    c = app_env
+    login(c, 'boss@adef.co.kr', monkeypatch)
+    items = [{'brand': '뉴트로', 'start': '2026-12-29', 'end': '2027-03-28', 'amount': 2700000, 'memo': '뉴트로_1229-0328'},
+             {'brand': '시저', 'start': '2026-12-31', 'end': '2027-03-30', 'amount': 5700000}]
+    # 한 줄이라도 틀리면 아무것도 저장하지 않는다
+    bad = items + [{'brand': '쉬바', 'start': '2027-03-30', 'end': '2026-12-31', 'amount': 1}]
+    assert c.post('/api/admin/contracts/bulk', json={'items': bad}).status_code == 400
+    assert c.get('/api/admin/contracts').json() == []
+    r = c.post('/api/admin/contracts/bulk', json={'items': items})
+    assert r.status_code == 200 and r.json()['added'] == 2
+    lst = c.get('/api/admin/contracts').json()
+    assert [(x['brand'], x['start'], x['end'], x['amount']) for x in lst] == [
+        ('뉴트로', '2026-12-29', '2027-03-28', 2700000), ('시저', '2026-12-31', '2027-03-30', 5700000)]
+    nid = lst[0]['id']
+    assert c.put('/api/admin/contracts/{}'.format(nid), json={'brand': '뉴트로', 'start': '2026-12-29', 'end': '2027-03-28',
+                                                             'amount': 2600000, 'memo': 'm'}).status_code == 200
+    assert c.get('/api/admin/contracts').json()[0]['amount'] == 2600000
+    assert c.put('/api/admin/contracts/99999', json={'brand': 'x', 'start': '2026-12-29', 'end': '2027-03-28',
+                                                     'amount': 1}).status_code == 404
+    assert c.put('/api/admin/contracts/{}'.format(nid), json={'brand': '뉴트로', 'start': '2027-03-28', 'end': '2026-12-29',
+                                                             'amount': 1}).status_code == 400
+    assert '뉴트로' in c.get('/api/admin/contracts/brands').json()
+    acts = [a['action'] for a in c.get('/api/admin/audit').json()]
+    assert 'contract_bulk_add' in acts and 'contract_edit' in acts
+
+
 def test_health_and_static(app_env):
     c = app_env
     assert c.get('/healthz').json() == {'ok': True}

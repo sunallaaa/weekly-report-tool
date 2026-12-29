@@ -351,16 +351,60 @@ def admin_contracts(u=Depends(auth.require_admin)):
                 for r in c.execute(select(db.contracts).order_by(db.contracts.c.brand, db.contracts.c.start))]
 
 
-@app.post('/api/admin/contracts')
-def admin_contract_add(body: ContractIn, u=Depends(auth.require_admin)):
+def _contract_values(body):
     s, e = _d(body.start, None), _d(body.end, None)
     if not (s and e and e >= s and body.amount > 0 and body.brand.strip()):
-        raise HTTPException(400, '브랜드·시작일·종료일·금액을 확인해 주세요.')
+        raise HTTPException(400, '브랜드·시작일·종료일·금액을 확인해 주세요. ({} {}~{} {})'.format(
+            body.brand, body.start, body.end, body.amount))
+    return dict(advertiser=body.advertiser or S.settings.advertiser, brand=body.brand.strip()[:60], start=s, end=e,
+                amount=body.amount, memo=(body.memo or '')[:255])
+
+
+@app.get('/api/admin/contracts/brands')
+def admin_contract_brands(u=Depends(auth.require_admin)):
+    """붙여넣기 칸이 계약 이름에서 브랜드를 찾을 때 쓰는 이름 목록"""
+    from .rules import BS_DEFAULT_BRANDS
+    with db.engine().connect() as c:
+        names = [r[0] for r in c.execute(select(db.contracts.c.brand).distinct())]
+    return list(dict.fromkeys(list(BS_DEFAULT_BRANDS) + names))
+
+
+@app.post('/api/admin/contracts')
+def admin_contract_add(body: ContractIn, u=Depends(auth.require_admin)):
+    v = _contract_values(body)
     with db.engine().begin() as c:
-        c.execute(db.contracts.insert().values(advertiser=body.advertiser or S.settings.advertiser,
-                                               brand=body.brand.strip(), start=s, end=e, amount=body.amount,
-                                               memo=body.memo))
+        c.execute(db.contracts.insert().values(**v))
     db.log_audit(u['email'], 'contract_add', json.dumps(body.dict(), ensure_ascii=False))
+    return {'ok': True}
+
+
+class ContractBulkIn(BaseModel):
+    items: list[ContractIn]
+
+
+@app.post('/api/admin/contracts/bulk')
+def admin_contract_bulk(body: ContractBulkIn, u=Depends(auth.require_admin)):
+    """여러 계약을 한 번에 추가 — 한 줄이라도 틀리면 아무것도 저장하지 않는다"""
+    if not body.items or len(body.items) > 100:
+        raise HTTPException(400, '추가할 계약이 없거나 너무 많습니다 (최대 100줄).')
+    vals = [_contract_values(x) for x in body.items]
+    with db.engine().begin() as c:
+        c.execute(db.contracts.insert(), vals)
+    db.log_audit(u['email'], 'contract_bulk_add', json.dumps([x.dict() for x in body.items], ensure_ascii=False))
+    return {'ok': True, 'added': len(vals)}
+
+
+@app.put('/api/admin/contracts/{cid}')
+def admin_contract_edit(cid: int, body: ContractIn, u=Depends(auth.require_admin)):
+    v = _contract_values(body)
+    with db.engine().begin() as c:
+        old = c.execute(select(db.contracts).where(db.contracts.c.id == cid)).first()
+        if not old:
+            raise HTTPException(404, '계약을 찾을 수 없습니다. 화면을 새로고침해 주세요.')
+        v['advertiser'] = body.advertiser or old.advertiser
+        c.execute(db.contracts.update().where(db.contracts.c.id == cid).values(**v))
+    db.log_audit(u['email'], 'contract_edit', json.dumps(dict(body.dict(), id=cid, before={
+        'brand': old.brand, 'start': str(old.start), 'end': str(old.end), 'amount': old.amount}), ensure_ascii=False))
     return {'ok': True}
 
 

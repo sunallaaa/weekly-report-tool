@@ -57,6 +57,21 @@
       <input id="cMemo" placeholder="메모" size="12">
       <button class="pri" id="cSave">추가</button>
     </div>
+    <details id="cBulkBox" style="margin:6px 0 12px">
+      <summary style="cursor:pointer;font-weight:700">📋 여러 계약 한 번에 붙여넣기</summary>
+      <div class="muted" style="margin:8px 0">
+        네이버 광고 시스템 <b>브랜드검색 계약</b> 목록에서 줄을 드래그해 복사(Ctrl+C) → 아래 칸에 붙여넣기(Ctrl+V) → <b>미리보기</b> → 확인 후 <b>저장</b>.<br>
+        계약 이름(예: 뉴트로_1229-0328) · 계약 기간(2026.12.29.~2027.03.28.) · 계약 광고비(2,970,000)를 읽습니다.
+        직접 적을 때는 한 줄에 <code>뉴트로 2026-12-29 2027-03-28 2970000</code> 처럼 씁니다.
+      </div>
+      <textarea id="cBulk" rows="6" style="width:100%;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line2);border-radius:10px" placeholder="여기에 붙여넣기"></textarea>
+      <div class="bar" style="margin-top:8px">
+        <label><input type="checkbox" id="cVat" checked> 붙여넣은 금액은 VAT 포함 → ÷1.1 해서 저장 (네이버 '계약 광고비'는 VAT 포함)</label>
+        <button id="cPrev">미리보기</button>
+        <button class="pri" id="cBulkSave" disabled>체크한 줄 저장</button>
+      </div>
+      <div class="tbl" id="cPreview"></div>
+    </details>
     <div class="tbl" id="contracts"></div>
   </div>
 
@@ -145,21 +160,102 @@ $('uSave').onclick = function () {
 };
 $('uRole').onchange = function () { if (this.value === 'client' && $('uAdv').value === '*') $('uAdv').value = ''; };
 
+var CONTRACTS = [], BRANDS = [];
+function cDays(s, e) { return Math.round((Date.parse(e) - Date.parse(s)) / 86400000) + 1; }
 function loadContracts() {
+  api('api/admin/contracts/brands').then(function (b) { BRANDS = b; }).catch(function () {});
   api('api/admin/contracts').then(function (list) {
+    CONTRACTS = list;
     var h = '<table><tr><th>브랜드</th><th>시작</th><th>종료</th><th>계약금액</th><th>하루 광고비</th><th>메모</th><th></th></tr>';
     list.forEach(function (c) {
-      var days = (new Date(c.end) - new Date(c.start)) / 86400000 + 1;
-      h += '<tr><td>' + esc(c.brand) + '</td><td>' + c.start + '</td><td>' + c.end + '</td><td>' + n0(c.amount) + '</td><td>' + n0(c.amount / days) +
-        '</td><td>' + esc(c.memo) + '</td><td><button class="del" data-id="' + c.id + '">삭제</button></td></tr>';
+      h += '<tr data-id="' + c.id + '"><td>' + esc(c.brand) + '</td><td>' + c.start + '</td><td>' + c.end + '</td><td>' + n0(c.amount) + '</td><td>' + n0(c.amount / cDays(c.start, c.end)) +
+        '</td><td>' + esc(c.memo) + '</td><td><button class="edit" data-id="' + c.id + '">수정</button> <button class="del" data-id="' + c.id + '">삭제</button></td></tr>';
     });
     $('contracts').innerHTML = list.length ? h + '</table>' : '<div class="muted">등록된 계약이 없습니다.</div>';
     document.querySelectorAll('#contracts .del').forEach(function (b) { b.onclick = function () {
       if (!confirm('이 계약을 삭제할까요?')) return;
-      busy(b, api('api/admin/contracts/' + b.dataset.id, { method: 'DELETE' }).then(loadContracts).catch(function (e) { say(e.message); }));
+      busy(b, api('api/admin/contracts/' + b.dataset.id, { method: 'DELETE' }).then(function () { loadContracts(); loadAudit(); }).catch(function (e) { say(e.message); }));
     }; });
+    document.querySelectorAll('#contracts .edit').forEach(function (b) { b.onclick = function () { editContract(+b.dataset.id); }; });
   }).catch(function (e) { say(e.message); });
 }
+function editContract(id) {   // 표 한 줄을 입력칸으로 바꿔 그 자리에서 고친다
+  var c = CONTRACTS.filter(function (x) { return x.id === id; })[0], tr = document.querySelector('#contracts tr[data-id="' + id + '"]');
+  if (!c || !tr) return;
+  tr.innerHTML = '<td><input class="eB" value="' + esc(c.brand) + '" size="8"></td><td><input class="eS" type="date" value="' + c.start + '"></td><td><input class="eE" type="date" value="' + c.end +
+    '"></td><td><input class="eA" type="number" value="' + c.amount + '" style="width:110px"></td><td class="eD"></td><td><input class="eM" value="' + esc(c.memo) + '" size="10"></td>' +
+    '<td><button class="pri eSave">저장</button> <button class="eCancel">취소</button></td>';
+  function q(k) { return tr.querySelector(k); }
+  function upd() { var d = cDays(q('.eS').value, q('.eE').value); q('.eD').textContent = d > 0 ? n0(+q('.eA').value / d) : '-'; }
+  ['.eS', '.eE', '.eA'].forEach(function (k) { q(k).oninput = upd; }); upd();
+  q('.eCancel').onclick = loadContracts;
+  q('.eSave').onclick = function () {
+    var body = { brand: q('.eB').value.trim(), start: q('.eS').value, end: q('.eE').value, amount: +q('.eA').value, memo: q('.eM').value.trim() };
+    var ov = overlaps(body, id);
+    if (ov.length && !confirm('같은 브랜드의 다른 계약과 날짜가 겹칩니다 (' + ov.join(', ') + ').\n겹치는 날은 하루 광고비가 두 번 계산됩니다. 그래도 저장할까요?')) return;
+    busy(this, api('api/admin/contracts/' + id, { method: 'PUT', body: JSON.stringify(body) }).then(function () { say('계약을 수정했습니다.', true); loadContracts(); loadAudit(); }).catch(function (e) { say(e.message); }));
+  };
+}
+function overlaps(c, skipId, extra) {   // 같은 브랜드·날짜가 겹치는 계약 목록 (기존 + 함께 저장할 줄)
+  return CONTRACTS.concat(extra || []).filter(function (x) {
+    return x !== c && x.id !== skipId && x.brand === c.brand && x.start <= c.end && c.start <= x.end;
+  }).map(function (x) { return x.start + '~' + x.end; });
+}
+
+// ── 붙여넣기: 네이버 계약 목록 복사본 또는 '브랜드 시작 종료 금액' 줄
+var DATE = '(\\d{4})\\s*[.\\-/]\\s*(\\d{1,2})\\s*[.\\-/]\\s*(\\d{1,2})\\.?';
+function ymd(y, m, d) { return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2); }
+function parseContracts(text, vat) {
+  var re = new RegExp(DATE + '\\s*(?:~|–|-|\\s)\\s*' + DATE, 'g'), out = [], m, prevEnd = 0, ms = [];
+  while ((m = re.exec(text))) ms.push({ m: m, at: m.index, end: re.lastIndex });
+  ms.forEach(function (x, i) {
+    var m = x.m, before = text.slice(prevEnd, x.at), after = text.slice(x.end, i + 1 < ms.length ? ms[i + 1].at : text.length);
+    var am = after.match(/^[^\d]*?(\d{1,3}(?:,\d{3})+|\d{5,})/);
+    var raw = am ? +am[1].replace(/,/g, '') : 0;
+    prevEnd = am ? x.end + after.indexOf(am[1]) + am[1].length : x.end;
+    var names = BRANDS.slice().sort(function (a, b) { return b.length - a.length; }), brand = '', pos = -1;
+    names.forEach(function (n) { var p = before.lastIndexOf(n); if (p > pos) { pos = p; brand = n; } });
+    var cname = (before.match(/([^\s\t]+_\d{4}-\d{4})/) || [])[1] || '';
+    if (!brand) brand = cname ? cname.split('_')[0] : (before.trim().split(/\s+/).pop() || '');
+    out.push({ brand: brand, start: ymd(m[1], m[2], m[3]), end: ymd(m[4], m[5], m[6]), raw: raw,
+               amount: vat ? Math.round(raw / 1.1) : raw,
+               memo: (cname ? cname + ' ' : '') + (vat && raw ? '(VAT 포함 ' + n0(raw) + ' ÷1.1)' : '') });
+  });
+  return out;
+}
+var PREV = [];
+$('cPrev').onclick = function () {
+  PREV = parseContracts($('cBulk').value, $('cVat').checked);
+  if (!PREV.length) { $('cPreview').innerHTML = '<div class="err">계약 기간(예: 2026.12.29.~2027.03.28.)을 찾지 못했습니다. 복사한 내용을 다시 확인해 주세요.</div>'; $('cBulkSave').disabled = true; return; }
+  var h = '<table><tr><th>저장</th><th>브랜드</th><th>시작</th><th>종료</th><th>일수</th><th>붙여넣은 금액</th><th>저장 금액(VAT 제외)</th><th>하루 광고비</th><th>확인</th></tr>';
+  PREV.forEach(function (c, i) {
+    var days = cDays(c.start, c.end), warn = [];
+    var dup = CONTRACTS.some(function (x) { return x.brand === c.brand && x.start === c.start && x.end === c.end && Math.round(x.amount) === c.amount; });
+    var ov = dup ? [] : overlaps(c, null, PREV.filter(function (x, j) { return j < i; }));
+    if (!c.brand) warn.push('브랜드를 못 찾음');
+    if (BRANDS.length && c.brand && BRANDS.indexOf(c.brand) < 0) warn.push('처음 보는 브랜드 — 광고그룹명에 이 단어가 있어야 계산됩니다');
+    if (!(days > 0)) warn.push('기간 오류');
+    if (!(c.amount > 0)) warn.push('금액을 못 찾음');
+    if (dup) warn.push('이미 등록된 계약');
+    if (ov.length) warn.push('날짜 겹침 ' + ov.join(', ') + ' → 겹치는 날 광고비 두 번 계산');
+    var ok = !warn.length;
+    h += '<tr><td><input type="checkbox" class="cPick" data-i="' + i + '"' + (ok ? ' checked' : '') + (c.brand && days > 0 && c.amount > 0 ? '' : ' disabled') + '></td><td>' + esc(c.brand) + '</td><td>' + c.start + '</td><td>' + c.end +
+      '</td><td>' + (days > 0 ? days : '-') + '</td><td>' + n0(c.raw) + '</td><td><b>' + n0(c.amount) + '</b></td><td>' + (days > 0 ? n0(c.amount / days) : '-') + '</td><td>' +
+      (ok ? '✅' : '<span style="color:var(--red)">' + esc(warn.join(' / ')) + '</span>') + '</td></tr>';
+  });
+  $('cPreview').innerHTML = h + '</table><div class="muted" style="margin-top:6px">경고가 있는 줄은 체크가 꺼져 있습니다. 확인 후 필요한 줄만 체크해 저장하세요.</div>';
+  $('cBulkSave').disabled = false;
+};
+$('cBulkSave').onclick = function () {
+  var items = [].map.call(document.querySelectorAll('#cPreview .cPick:checked'), function (b) {
+    var c = PREV[+b.dataset.i]; return { brand: c.brand, start: c.start, end: c.end, amount: c.amount, memo: c.memo };
+  });
+  if (!items.length) { say('체크한 줄이 없습니다.'); return; }
+  if (!confirm(items.length + '건을 저장할까요?')) return;
+  busy(this, api('api/admin/contracts/bulk', { method: 'POST', body: JSON.stringify({ items: items }) }).then(function (r) {
+    say('계약 ' + r.added + '건을 추가했습니다.', true); $('cBulk').value = ''; $('cPreview').innerHTML = ''; $('cBulkSave').disabled = true; PREV = []; loadContracts(); loadAudit();
+  }).catch(function (e) { say(e.message); }));
+};
 $('cSave').onclick = function () {
   var body = { brand: $('cBrand').value.trim(), start: $('cStart').value, end: $('cEnd').value, amount: +$('cAmt').value, memo: $('cMemo').value.trim() };
   busy(this, api('api/admin/contracts', { method: 'POST', body: JSON.stringify(body) }).then(function () { say('계약을 추가했습니다.', true); loadContracts(); }).catch(function (e) { say(e.message); }));
